@@ -1,0 +1,2792 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>叢林突圍：西貢無線電 v2 — 雙武器與首領戰版</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: #0e140d;
+      overflow: hidden;
+      font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #f3f5ec;
+    }
+    #game-wrapper {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      max-width: 177.78vh;
+      max-height: 56.25vw;
+      background: #1b2618;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.85);
+      border: 3px solid #4a5d3f;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      cursor: crosshair;
+    }
+    /* 頂部控制列 */
+    #top-controls {
+      position: absolute;
+      top: 12px;
+      right: 14px;
+      display: flex;
+      gap: 8px;
+      z-index: 20;
+    }
+    .hud-btn {
+      background: rgba(24, 34, 21, 0.88);
+      border: 2px solid #758f62;
+      color: #f4f7ee;
+      padding: 6px 11px;
+      font-size: 13px;
+      font-weight: 700;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.15s, border-color 0.15s;
+      box-shadow: 0 3px 0 #0c120a;
+    }
+    .hud-btn:hover {
+      background: rgba(45, 64, 38, 0.96);
+      border-color: #f59e0b;
+    }
+    .hud-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #0c120a;
+    }
+    /* 觸控按鈕層 */
+    #touch-controls {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 15;
+      display: none;
+    }
+    #touch-controls.active {
+      display: block;
+    }
+    .touch-zone-left {
+      position: absolute;
+      left: 18px;
+      bottom: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: auto;
+    }
+    .touch-weapon-row {
+      display: flex;
+      gap: 8px;
+    }
+    .touch-move-row {
+      display: flex;
+      gap: 14px;
+    }
+    .touch-zone-right {
+      position: absolute;
+      right: 18px;
+      bottom: 20px;
+      display: grid;
+      grid-template-columns: repeat(2, 64px);
+      grid-template-rows: repeat(2, 58px);
+      gap: 10px;
+      pointer-events: auto;
+    }
+    .t-btn {
+      width: 66px;
+      height: 66px;
+      border-radius: 12px;
+      background: rgba(24, 35, 20, 0.78);
+      border: 2px solid rgba(154, 184, 132, 0.7);
+      color: #ffffff;
+      font-size: 18px;
+      font-weight: 800;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 0 rgba(10, 16, 9, 0.85);
+      touch-action: none;
+    }
+    .t-btn-wpn {
+      width: 68px;
+      height: 40px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+    .t-btn-wpn.selected {
+      background: rgba(180, 83, 9, 0.92);
+      border-color: #fde047;
+      color: #fef08a;
+    }
+    .touch-zone-right .t-btn {
+      width: 64px;
+      height: 58px;
+      font-size: 14px;
+    }
+    .t-btn span.sub {
+      font-size: 10px;
+      opacity: 0.85;
+      margin-top: 2px;
+    }
+    .t-btn.pressed {
+      background: rgba(217, 119, 6, 0.9);
+      border-color: #fde047;
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 rgba(10, 16, 9, 0.85);
+    }
+    .t-btn-jump { border-color: #67e8f9; }
+    .t-btn-atk  { border-color: #fb923c; }
+    .t-btn-sld  { border-color: #a3e635; }
+    .t-btn-int  { border-color: #facc15; }
+
+    /* 覆蓋層 (標題畫面 / 通關畫面) */
+    .overlay-panel {
+      position: absolute;
+      inset: 0;
+      background: rgba(12, 18, 11, 0.84);
+      backdrop-filter: blur(3px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      padding: 20px;
+    }
+    .overlay-panel.hidden {
+      display: none;
+    }
+    .card-box {
+      background: linear-gradient(180deg, #273621 0%, #182214 100%);
+      border: 3px solid #6b8458;
+      border-radius: 10px;
+      max-width: 680px;
+      width: 100%;
+      padding: 22px 26px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      text-align: center;
+    }
+    .badge-tag {
+      display: inline-block;
+      background: #b45309;
+      border: 1px solid #fbbf24;
+      color: #fef3c7;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 3px 11px;
+      border-radius: 4px;
+      letter-spacing: 1px;
+      margin-bottom: 8px;
+    }
+    .card-box h1 {
+      font-size: 28px;
+      color: #fefce8;
+      text-shadow: 0 3px 0 #0b1109;
+      margin-bottom: 8px;
+      letter-spacing: 1.5px;
+    }
+    .story-text {
+      font-size: 13.5px;
+      line-height: 1.6;
+      color: #dce6d5;
+      margin-bottom: 14px;
+      text-align: left;
+      background: rgba(11, 17, 10, 0.62);
+      padding: 11px 14px;
+      border-radius: 6px;
+      border-left: 4px solid #f59e0b;
+    }
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px 12px;
+      margin-bottom: 16px;
+      text-align: left;
+      font-size: 12.5px;
+    }
+    .ctrl-item {
+      background: rgba(255, 255, 255, 0.06);
+      padding: 6px 10px;
+      border-radius: 5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid rgba(132, 160, 112, 0.22);
+    }
+    .key-cap {
+      background: #36492d;
+      border: 1px solid #86a373;
+      border-bottom-width: 3px;
+      color: #fefce8;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11.5px;
+      white-space: nowrap;
+    }
+    .primary-btn {
+      background: linear-gradient(180deg, #d97706 0%, #92400e 100%);
+      border: 2px solid #fde047;
+      color: #fffbeb;
+      font-size: 18px;
+      font-weight: 900;
+      padding: 11px 34px;
+      border-radius: 7px;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #451a03;
+      transition: transform 0.1s, filter 0.15s;
+      letter-spacing: 1px;
+    }
+    .primary-btn:hover {
+      filter: brightness(1.1);
+    }
+    .primary-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #451a03;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin: 16px 0 20px;
+    }
+    .stat-card {
+      background: rgba(11, 17, 10, 0.68);
+      border: 1px solid #597049;
+      border-radius: 6px;
+      padding: 10px;
+    }
+    .stat-label {
+      font-size: 12px;
+      color: #a9be9b;
+      margin-bottom: 4px;
+    }
+    .stat-val {
+      font-size: 20px;
+      font-weight: 900;
+      color: #fde047;
+    }
+    @media (max-width: 680px) {
+      .card-box { padding: 14px 16px; }
+      .card-box h1 { font-size: 21px; }
+      .controls-grid { grid-template-columns: 1fr; font-size: 12px; }
+      .story-text { font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <canvas id="gameCanvas" width="960" height="540"></canvas>
+
+    <!-- 右上角系統控制鈕 -->
+    <div id="top-controls">
+      <button id="btn-sound" class="hud-btn" title="切換音效">🔊 音效：開</button>
+      <button id="btn-touch-toggle" class="hud-btn" title="顯示或隱藏虛擬觸控按鍵">🎮 觸控：自動</button>
+      <button id="btn-restart-hud" class="hud-btn" title="重新開始任務">↻ 重新開始</button>
+    </div>
+
+    <!-- 手機/平板多點觸控介面 -->
+    <div id="touch-controls">
+      <div class="touch-zone-left">
+        <div class="touch-weapon-row">
+          <button id="touch-wpn-1" class="t-btn t-btn-wpn selected" data-key="wpn1">1 步槍</button>
+          <button id="touch-wpn-2" class="t-btn t-btn-wpn" data-key="wpn2">2 軍刀</button>
+        </div>
+        <div class="touch-move-row">
+          <button class="t-btn" data-key="left">◀<span class="sub">左移</span></button>
+          <button class="t-btn" data-key="right">▶<span class="sub">右移</span></button>
+        </div>
+      </div>
+      <div class="touch-zone-right">
+        <button class="t-btn t-btn-sld" data-key="slide">滑鏟<span class="sub">Ctrl</span></button>
+        <button class="t-btn t-btn-jump" data-key="jump">跳躍<span class="sub">二連跳</span></button>
+        <button class="t-btn t-btn-int" data-key="interact">互動<span class="sub">E</span></button>
+        <button class="t-btn t-btn-atk" data-key="attack">攻擊<span class="sub">射擊/揮刀</span></button>
+      </div>
+    </div>
+
+    <!-- 標題與任務簡報畫面 -->
+    <div id="start-overlay" class="overlay-panel">
+      <div class="card-box">
+        <div class="badge-tag">1968 熱帶叢林前線 · 雙武器突圍與首領戰</div>
+        <h1>叢林突圍：西貢無線電</h1>
+        <div class="story-text">
+          <strong>【前線任務簡報】</strong>通訊偵察兵<strong>阿凱</strong>空降進入敵軍嚴密巡邏的湄公河上游雨林。回收散落各處的<strong>三枚加密無線電模組</strong>，靈活切換<strong>M16 突擊步槍（按 1）</strong>與<strong>戰術開山刀（按 2）</strong>突破敵軍封鎖線；抵達終點<strong>LZ-01 停機坪</strong>啟動信號塔後，必須擊毀敵軍重裝指揮載具<strong>「黑豹 MK-IV」</strong>，才能召喚救援直升機安全撤離！
+        </div>
+        <div class="controls-grid">
+          <div class="ctrl-item"><span class="key-cap">1 / 2 鍵</span> 切換武器：<strong>1 拿步槍</strong> ｜ <strong>2 拿開山刀</strong></div>
+          <div class="ctrl-item"><span class="key-cap">滑鼠左鍵</span> 使用目前武器攻擊（射擊 / 揮刀）</div>
+          <div class="ctrl-item"><span class="key-cap">← / →</span> 叢林潛行移動</div>
+          <div class="ctrl-item"><span class="key-cap">空白鍵</span> 跳躍（空中再按可<strong>二連跳</strong>）</div>
+          <div class="ctrl-item"><span class="key-cap">Ctrl</span> 地面戰術滑鏟（閃避高處子彈與掩體）</div>
+          <div class="ctrl-item"><span class="key-cap">E 鍵</span> 查閱情報牌 / 裝入無線電模組</div>
+        </div>
+        <button id="btn-start-game" class="primary-btn">▶ 展開叢林突圍行動</button>
+      </div>
+    </div>
+
+    <!-- 通關結算畫面 -->
+    <div id="win-overlay" class="overlay-panel hidden">
+      <div class="card-box">
+        <div class="badge-tag" style="background:#15803d; border-color:#86efac;">MISSION ACCOMPLISHED · 擊破首領並成功撤離</div>
+        <h1>救援直升機已升空！</h1>
+        <p style="color:#dce6d5; font-size:14px; margin-top:4px;">
+          阿凱成功回收三枚加密無線電模組、摧毀敵軍重裝指揮車「黑豹 MK-IV」，順利搭乘救援直升機凱旋歸隊！
+        </p>
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">行動耗時</div>
+            <div class="stat-val" id="stat-time">00:00</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">無線電模組</div>
+            <div class="stat-val" id="stat-crystals">3 / 3</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">擊敗敵軍 / 陣亡</div>
+            <div class="stat-val" id="stat-hits">0 / 0</div>
+          </div>
+        </div>
+        <button id="btn-play-again" class="primary-btn">↻ 再次執行任務</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    "use strict";
+
+    // =========================================================================
+    // 1. 復古街機叢林戰役音效合成器 (Web Audio API — 零外部依賴，支援開關)
+    // =========================================================================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+      }
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === "suspended") {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+      toggle() {
+        this.enabled = !this.enabled;
+        if (this.enabled) this.init();
+        return this.enabled;
+      }
+      playTone(freq, endFreq, duration, type = "square", volume = 0.12, delay = 0) {
+        if (!this.enabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq !== freq) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+        }
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      }
+      jump() {
+        this.playTone(210, 440, 0.13, "square", 0.1);
+      }
+      doubleJump() {
+        this.playTone(350, 720, 0.13, "triangle", 0.14);
+        this.playTone(540, 880, 0.12, "sine", 0.11, 0.05);
+      }
+      slide() {
+        this.playTone(150, 65, 0.19, "sawtooth", 0.08);
+      }
+      switchWeapon(wpn) {
+        if (wpn === "gun") {
+          // 步槍拉槍機清脆聲
+          this.playTone(420, 680, 0.06, "square", 0.11, 0);
+          this.playTone(760, 520, 0.07, "triangle", 0.11, 0.06);
+        } else {
+          // 開山刀出鞘金屬聲
+          this.playTone(680, 1180, 0.09, "triangle", 0.12, 0);
+        }
+      }
+      shootGun() {
+        // M16 點射槍響
+        this.playTone(480, 95, 0.09, "sawtooth", 0.15, 0);
+        this.playTone(240, 60, 0.08, "square", 0.11, 0.01);
+      }
+      enemyShoot() {
+        this.playTone(340, 85, 0.1, "square", 0.09, 0);
+      }
+      bossCannon() {
+        this.playTone(160, 42, 0.22, "sawtooth", 0.18, 0);
+        this.playTone(110, 35, 0.2, "square", 0.14, 0.03);
+      }
+      bossAlert() {
+        this.playTone(520, 780, 0.14, "sawtooth", 0.15, 0);
+        this.playTone(520, 780, 0.14, "sawtooth", 0.15, 0.18);
+      }
+      explosion() {
+        this.playTone(150, 32, 0.35, "sawtooth", 0.2, 0);
+        this.playTone(95, 28, 0.32, "square", 0.16, 0.05);
+      }
+      heal() {
+        this.playTone(523.25, 659.25, 0.1, "triangle", 0.13, 0);
+        this.playTone(659.25, 880, 0.15, "triangle", 0.14, 0.09);
+      }
+      // 命中目標、敵兵、Boss 或補給箱時觸發火花與金屬聲
+      hitTarget() {
+        this.playTone(620, 220, 0.08, "square", 0.16);
+        this.playTone(980, 1360, 0.1, "triangle", 0.13, 0.02);
+      }
+      breakCrate() {
+        this.playTone(190, 58, 0.16, "sawtooth", 0.16);
+        this.playTone(130, 48, 0.14, "square", 0.12, 0.04);
+      }
+      collectCrystal() {
+        this.playTone(660, 660, 0.07, "square", 0.11, 0);
+        this.playTone(880, 880, 0.07, "square", 0.11, 0.09);
+        this.playTone(660, 660, 0.07, "square", 0.11, 0.18);
+        this.playTone(1174.66, 1174.66, 0.22, "triangle", 0.15, 0.27);
+      }
+      checkpoint() {
+        this.playTone(440, 440, 0.1, "triangle", 0.13, 0);
+        this.playTone(659.25, 659.25, 0.2, "triangle", 0.15, 0.1);
+      }
+      interact() {
+        this.playTone(520, 680, 0.08, "square", 0.1);
+      }
+      mechanismOpen() {
+        this.playTone(280, 420, 0.14, "sawtooth", 0.13, 0);
+        this.playTone(420, 640, 0.22, "square", 0.14, 0.12);
+      }
+      helicopterArrive() {
+        for (let i = 0; i < 6; i++) {
+          this.playTone(95, 62, 0.09, "sawtooth", 0.12, i * 0.11);
+        }
+      }
+      hurt() {
+        this.playTone(240, 75, 0.26, "sawtooth", 0.16);
+      }
+      win() {
+        const notes = [392.0, 523.25, 659.25, 783.99, 659.25, 783.99];
+        const times = [0, 0.12, 0.24, 0.36, 0.52, 0.66];
+        notes.forEach((f, i) => {
+          this.playTone(f, f, i === notes.length - 1 ? 0.45 : 0.12, "square", 0.14, times[i]);
+        });
+      }
+    }
+
+    const sfx = new SoundEngine();
+
+    // =========================================================================
+    // 2. 遊戲畫布與系統狀態初始化
+    // =========================================================================
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const W = 960;
+    const H = 540;
+    const LEVEL_WIDTH = 6840;
+
+    const startOverlay = document.getElementById("start-overlay");
+    const winOverlay = document.getElementById("win-overlay");
+    const touchControls = document.getElementById("touch-controls");
+    const btnSound = document.getElementById("btn-sound");
+    const btnTouchToggle = document.getElementById("btn-touch-toggle");
+    const btnRestartHud = document.getElementById("btn-restart-hud");
+    const touchWpn1 = document.getElementById("touch-wpn-1");
+    const touchWpn2 = document.getElementById("touch-wpn-2");
+
+    let touchMode = "auto";
+    function updateTouchVisibility() {
+      const isTouchCapable = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0);
+      const show = touchMode === "on" || (touchMode === "auto" && isTouchCapable);
+      touchControls.classList.toggle("active", show);
+      const labelMap = { auto: "自動", on: "顯示", off: "隱藏" };
+      btnTouchToggle.textContent = `🎮 觸控：${labelMap[touchMode]}`;
+    }
+    updateTouchVisibility();
+
+    btnTouchToggle.addEventListener("click", () => {
+      touchMode = touchMode === "auto" ? "on" : touchMode === "on" ? "off" : "auto";
+      updateTouchVisibility();
+    });
+
+    btnSound.addEventListener("click", () => {
+      const on = sfx.toggle();
+      btnSound.textContent = on ? "🔊 音效：開" : "🔇 音效：關";
+    });
+
+    // =========================================================================
+    // 3. 輸入控制 (鍵盤 1/2 切槍刀 + 滑鼠左鍵 + 多點觸控)
+    // =========================================================================
+    const input = {
+      left: false,
+      right: false,
+      jumpPressed: false,
+      slidePressed: false,
+      attackPressed: false,
+      interactPressed: false
+    };
+
+    const keysDown = new Set();
+
+    function switchWeapon(wpn) {
+      if (player.weapon === wpn) return;
+      player.weapon = wpn;
+      player.isAttacking = false;
+      player.attackTimer = 0;
+      sfx.switchWeapon(wpn);
+      if (touchWpn1 && touchWpn2) {
+        touchWpn1.classList.toggle("selected", wpn === "gun");
+        touchWpn2.classList.toggle("selected", wpn === "knife");
+      }
+      showBanner(
+        wpn === "gun"
+          ? "裝備切換：【1】M16 叢林突擊步槍（遠程點射）"
+          : "裝備切換：【2】戰術開山刀（高傷近戰揮擊）",
+        1.5
+      );
+    }
+
+    window.addEventListener("keydown", (e) => {
+      const code = e.code;
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(code)) {
+        e.preventDefault();
+      }
+      if (keysDown.has(code)) return;
+      keysDown.add(code);
+
+      if (code === "Digit1" || code === "Numpad1") {
+        sfx.init();
+        switchWeapon("gun");
+      }
+      if (code === "Digit2" || code === "Numpad2") {
+        sfx.init();
+        switchWeapon("knife");
+      }
+      if (code === "ArrowLeft" || code === "KeyA") input.left = true;
+      if (code === "ArrowRight" || code === "KeyD") input.right = true;
+      if (code === "Space" || code === "ArrowUp" || code === "KeyW") {
+        input.jumpPressed = true;
+      }
+      if (code === "ControlLeft" || code === "ControlRight") {
+        input.slidePressed = true;
+      }
+      if (code === "KeyJ" || code === "KeyZ") {
+        input.attackPressed = true;
+      }
+      if (code === "KeyE" || code === "Enter") {
+        input.interactPressed = true;
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      const code = e.code;
+      keysDown.delete(code);
+      if (code === "ArrowLeft" || code === "KeyA") {
+        input.left = keysDown.has("ArrowLeft") || keysDown.has("KeyA");
+      }
+      if (code === "ArrowRight" || code === "KeyD") {
+        input.right = keysDown.has("ArrowRight") || keysDown.has("KeyD");
+      }
+    });
+
+    canvas.addEventListener("mousedown", (e) => {
+      if (e.button === 0 && gameState.phase === "playing") {
+        sfx.init();
+        // 允許直接點擊左上角 HUD 武器槽切換 1/2 武器
+        const rect = canvas.getBoundingClientRect();
+        const cx = ((e.clientX - rect.left) / rect.width) * W;
+        const cy = ((e.clientY - rect.top) / rect.height) * H;
+        if (cx >= 14 && cx <= 178 && cy >= 74 && cy <= 104) {
+          switchWeapon("gun");
+          return;
+        }
+        if (cx >= 184 && cx <= 348 && cy >= 74 && cy <= 104) {
+          switchWeapon("knife");
+          return;
+        }
+        input.attackPressed = true;
+      }
+    });
+
+    document.querySelectorAll(".t-btn").forEach((btn) => {
+      const action = btn.dataset.key;
+      const press = (e) => {
+        e.preventDefault();
+        sfx.init();
+        btn.classList.add("pressed");
+        if (action === "wpn1") switchWeapon("gun");
+        if (action === "wpn2") switchWeapon("knife");
+        if (action === "left") input.left = true;
+        if (action === "right") input.right = true;
+        if (action === "jump") input.jumpPressed = true;
+        if (action === "slide") input.slidePressed = true;
+        if (action === "attack") input.attackPressed = true;
+        if (action === "interact") input.interactPressed = true;
+      };
+      const release = (e) => {
+        e.preventDefault();
+        btn.classList.remove("pressed");
+        if (action === "left") input.left = false;
+        if (action === "right") input.right = false;
+      };
+      btn.addEventListener("pointerdown", press);
+      btn.addEventListener("pointerup", release);
+      btn.addEventListener("pointercancel", release);
+      btn.addEventListener("pointerleave", release);
+    });
+
+    // =========================================================================
+    // 4. 越戰叢林關卡設計 (含巡邏敵軍與終點首領戰)
+    // =========================================================================
+    function createLevelData() {
+      const blocks = [
+        { x: -40, y: 0, w: 40, h: 540, style: "bunker" },
+
+        // --- 第一區：前線新兵訓練營 (X: 0 ~ 1520) ---
+        { x: 0, y: 440, w: 1520, h: 100, style: "jungle" },
+        { x: 540, y: 290, w: 140, h: 118, style: "bunker" },
+        { x: 460, y: 360, w: 80, h: 20, style: "timber" },
+        { x: 920, y: 300, w: 220, h: 28, style: "jungle" },
+        { x: 960, y: 328, w: 140, h: 112, style: "bunker" },
+
+        // --- 第二區：湄公河岸與第一枚無線電模組 (X: 1520 ~ 3240) ---
+        { x: 1600, y: 400, w: 48, h: 24, style: "bunker" },
+        { x: 1720, y: 440, w: 440, h: 100, style: "jungle" },
+        { x: 2440, y: 440, w: 800, h: 100, style: "jungle" },
+        { x: 2500, y: 350, w: 90, h: 22, style: "timber" },
+        { x: 2660, y: 265, w: 90, h: 22, style: "timber" },
+        { x: 2830, y: 195, w: 130, h: 24, style: "jungle" },
+        { x: 2660, y: 310, w: 110, h: 100, style: "bunker" },
+
+        // --- 第三區：叢林瞭望塔與雙重雷達機關 (X: 3240 ~ 5120) ---
+        { x: 3240, y: 440, w: 140, h: 100, style: "jungle" },
+        { x: 3600, y: 380, w: 100, h: 26, style: "bunker" },
+        { x: 3860, y: 440, w: 660, h: 100, style: "jungle" },
+        { x: 3930, y: 290, w: 110, h: 120, style: "bunker" },
+        { x: 4090, y: 350, w: 90, h: 20, style: "timber" },
+        { x: 4230, y: 265, w: 90, h: 20, style: "timber" },
+        { x: 4080, y: 180, w: 120, h: 24, style: "jungle" },
+        { x: 4380, y: 330, w: 140, h: 110, style: "bunker" },
+
+        { x: 4520, y: 440, w: 220, h: 100, style: "jungle" },
+        { x: 4760, y: 330, w: 120, h: 24, style: "bunker" },
+        { x: 4980, y: 310, w: 220, h: 230, style: "jungle" },
+
+        // --- 第四區：LZ 撤離停機坪與首領戰場 (X: 5200 ~ 6840) ---
+        { x: 5200, y: 440, w: 1640, h: 100, style: "jungle" },
+        { x: 5460, y: 285, w: 160, h: 125, style: "bunker" },
+        { x: 5680, y: 335, w: 80, h: 20, style: "timber" },
+        { x: 5800, y: 240, w: 130, h: 24, style: "jungle" },
+        { x: 6780, y: 0, w: 60, h: 540, style: "bunker" }
+      ];
+
+      const movingPlatforms = [
+        { x: 3410, y: 410, w: 110, h: 22, startX: 3410, endX: 3530, startY: 410, endY: 410, speed: 65, t: 0, dx: 0, dy: 0 },
+        { x: 3725, y: 360, w: 100, h: 22, startX: 3725, endX: 3725, startY: 320, endY: 415, speed: 60, t: 1.2, dx: 0, dy: 0 }
+      ];
+
+      const switchBridges = [
+        { id: "bridgeA1", group: "bridgeA", x: 2200, y: 432, w: 96, h: 24, active: false },
+        { id: "bridgeA2", group: "bridgeA", x: 2316, y: 432, w: 96, h: 24, active: false },
+        { id: "bridgeB1", group: "bridgeB", x: 4770, y: 405, w: 64, h: 22, active: false },
+        { id: "bridgeB2", group: "bridgeB", x: 4845, y: 365, w: 64, h: 22, active: false },
+        { id: "bridgeB3", group: "bridgeB", x: 4915, y: 330, w: 60, h: 22, active: false }
+      ];
+
+      const hazards = [
+        { x: 1520, y: 475, w: 200, h: 65, type: "water" },
+        { x: 2160, y: 485, w: 280, h: 55, type: "abyss" },
+        { x: 2890, y: 422, w: 48, h: 18, type: "bamboo_spikes" },
+        { x: 3380, y: 485, w: 480, h: 55, type: "abyss" },
+        { x: 4740, y: 485, w: 240, h: 55, type: "abyss" }
+      ];
+
+      const signs = [
+        {
+          x: 150, y: 440,
+          title: "雙武器作戰守則",
+          text: "按【1】切換 M16 步槍遠距離點射敵軍與靶標；按【2】切換戰術開山刀發動高傷害近戰揮擊！"
+        },
+        {
+          x: 490, y: 440,
+          title: "低矮沙包掩體",
+          text: "前方碉堡射擊孔太低！助跑後按【Ctrl】發動戰術滑鏟，還能貼地閃避敵軍射出的高處子彈！"
+        },
+        {
+          x: 1030, y: 300,
+          title: "無線電偵察任務",
+          text: "前方雨林散落著【3 枚加密無線電模組】，全部回收後才能在終點 LZ 啟動信號塔呼叫救援！"
+        },
+        {
+          x: 1850, y: 440,
+          title: "工兵浮橋控制靶",
+          text: "河岸邊有座軍用訓練靶！用【1 步槍射擊】或【2 開山刀揮擊】命中它，就能放下跨河浮橋。"
+        },
+        {
+          x: 6120, y: 440,
+          title: "LZ-01 撤離停機坪警報",
+          text: "警告！在無線電台裝入 3 枚模組並擊響信號塔開關後，敵軍重裝首領【黑豹 MK-IV】將前來攔截！"
+        }
+      ];
+
+      const checkpoints = [
+        { id: 0, x: 80, y: 440, name: "空降起點營地", activated: true },
+        { id: 1, x: 1380, y: 440, name: "前線哨站檢查點", activated: false },
+        { id: 2, x: 3140, y: 440, name: "湄公河畔檢查點", activated: false },
+        { id: 3, x: 5050, y: 310, name: "山脊高地檢查點", activated: false },
+        { id: 4, x: 6040, y: 440, name: "LZ 停機坪前哨", activated: false }
+      ];
+
+      const crystals = [
+        { id: 1, x: 2895, y: 152, name: "加密調頻器", color: "#4ade80", glow: "#bbf7d0", collected: false },
+        { id: 2, x: 4140, y: 138, name: "軍用密碼芯", color: "#38bdf8", glow: "#bae6fd", collected: false },
+        { id: 3, x: 5865, y: 196, name: "衛星信標儀", color: "#fb923c", glow: "#fed7aa", collected: false }
+      ];
+
+      const targets = [
+        { id: "practice1", x: 350, y: 440, type: "practice", activated: false, shake: 0, label: "新兵射擊靶" },
+        { id: "targetA", x: 1950, y: 440, type: "bridgeA", activated: false, shake: 0, label: "浮橋控制靶" },
+        { id: "targetB1", x: 4650, y: 440, type: "bridgeB", activated: false, shake: 0, label: "中繼信號靶 I" },
+        { id: "targetB2", x: 4820, y: 330, type: "bridgeB", activated: false, shake: 0, label: "中繼信號靶 II" },
+        { id: "finalTarget", x: 6360, y: 440, type: "final", activated: false, shake: 0, label: "信號塔主開關" }
+      ];
+
+      const crates = [
+        { x: 730, y: 404, w: 36, h: 36, broken: false },
+        { x: 2560, y: 404, w: 36, h: 36, broken: false },
+        { x: 4280, y: 404, w: 36, h: 36, broken: false },
+        { x: 5280, y: 404, w: 36, h: 36, broken: false },
+        { x: 5320, y: 404, w: 36, h: 36, broken: false }
+      ];
+
+      // 叢林巡邏敵軍 (11 名敵兵分佈在四大戰區)
+      // kind: 'rifleman' (步槍兵 45HP, 遠程點射) | 'scout' (突擊偵察兵 30HP, 快速突襲)
+      const enemies = [
+        // 第一區：訓練營外圍
+        { id: "e1", kind: "scout", x: 820, y: 394, w: 28, h: 46, minX: 700, maxX: 930, dir: -1, hp: 30, maxHp: 30, shootTimer: 1.0, hurtFlash: 0, animTime: 0.2, alive: true },
+        { id: "e2", kind: "rifleman", x: 1050, y: 254, w: 28, h: 46, minX: 940, maxX: 1110, dir: -1, hp: 45, maxHp: 45, shootTimer: 1.3, hurtFlash: 0, animTime: 0.5, alive: true },
+        { id: "e3", kind: "rifleman", x: 1260, y: 394, w: 28, h: 46, minX: 1130, maxX: 1350, dir: -1, hp: 45, maxHp: 45, shootTimer: 1.1, hurtFlash: 0, animTime: 1.1, alive: true },
+
+        // 第二區：湄公河哨站
+        { id: "e4", kind: "rifleman", x: 2040, y: 394, w: 28, h: 46, minX: 1990, maxX: 2130, dir: -1, hp: 45, maxHp: 45, shootTimer: 1.2, hurtFlash: 0, animTime: 0.4, alive: true },
+        { id: "e5", kind: "scout", x: 2620, y: 394, w: 28, h: 46, minX: 2470, maxX: 2850, dir: -1, hp: 30, maxHp: 30, shootTimer: 0.9, hurtFlash: 0, animTime: 0.8, alive: true },
+        { id: "e6", kind: "rifleman", x: 3020, y: 394, w: 28, h: 46, minX: 2950, maxX: 3110, dir: -1, hp: 45, maxHp: 45, shootTimer: 1.4, hurtFlash: 0, animTime: 1.5, alive: true },
+
+        // 第三區：叢林瞭望塔要塞
+        { id: "e7", kind: "scout", x: 4160, y: 394, w: 28, h: 46, minX: 4060, maxX: 4350, dir: -1, hp: 30, maxHp: 30, shootTimer: 0.8, hurtFlash: 0, animTime: 0.3, alive: true },
+        { id: "e8", kind: "rifleman", x: 4140, y: 134, w: 28, h: 46, minX: 4090, maxX: 4180, dir: 1, hp: 45, maxHp: 45, shootTimer: 1.2, hurtFlash: 0, animTime: 0.7, alive: true },
+        { id: "e9", kind: "rifleman", x: 4590, y: 394, w: 28, h: 46, minX: 4530, maxX: 4630, dir: -1, hp: 45, maxHp: 45, shootTimer: 1.0, hurtFlash: 0, animTime: 1.2, alive: true },
+
+        // 第四區：LZ 前哨防線
+        { id: "e10", kind: "scout", x: 5400, y: 394, w: 28, h: 46, minX: 5350, maxX: 5650, dir: -1, hp: 30, maxHp: 30, shootTimer: 0.9, hurtFlash: 0, animTime: 0.6, alive: true },
+        { id: "e11", kind: "rifleman", x: 5860, y: 394, w: 28, h: 46, minX: 5680, maxX: 5980, dir: -1, hp: 45, maxHp: 45, shootTimer: 1.1, hurtFlash: 0, animTime: 1.0, alive: true }
+      ];
+
+      // 終點首領：重裝裝甲指揮車「黑豹 MK-IV」
+      const boss = {
+        name: "重裝裝甲指揮車「黑豹 MK-IV」",
+        active: false,
+        defeated: false,
+        x: 6620,
+        y: 368,
+        w: 112,
+        h: 72,
+        vx: 0,
+        dir: -1,
+        hp: 320,
+        maxHp: 320,
+        phase2: false,
+        state: "idle", // "idle" | "burst_prep" | "burst_fire" | "mortar_prep" | "charge_prep" | "charging"
+        stateTimer: 1.4,
+        burstCount: 0,
+        burstDelay: 0,
+        hurtFlash: 0,
+        wheelAngle: 0,
+        arenaMinX: 6130,
+        arenaMaxX: 6760
+      };
+
+      const finalAltar = {
+        x: 6250,
+        y: 440,
+        crystalsInserted: false,
+        portalOpen: false,
+        portalX: 6560,
+        portalY: 440,
+        heliY: -120
+      };
+
+      return {
+        blocks,
+        movingPlatforms,
+        switchBridges,
+        hazards,
+        signs,
+        checkpoints,
+        crystals,
+        targets,
+        crates,
+        enemies,
+        boss,
+        finalAltar
+      };
+    }
+
+    // =========================================================================
+    // 5. 遊戲主狀態與主角阿凱
+    // =========================================================================
+    let level = createLevelData();
+
+    const gameState = {
+      phase: "title", // "title" | "playing" | "win"
+      elapsedTime: 0,
+      targetHits: 0,
+      enemiesDefeated: 0,
+      mistakes: 0,
+      bannerText: "",
+      bannerTimer: 0,
+      dialogSign: null,
+      cameraX: 0,
+      cameraY: 0,
+      screenShake: 0
+    };
+
+    const player = {
+      x: 80,
+      y: 380,
+      vx: 0,
+      vy: 0,
+      w: 28,
+      h: 48,
+      hp: 100,
+      maxHp: 100,
+      weapon: "gun", // "gun" (按 1 拿槍) | "knife" (按 2 拿刀)
+      shootCooldown: 0,
+      muzzleFlashTimer: 0,
+      facing: 1,
+      onGround: false,
+      jumpsLeft: 2,
+      isSliding: false,
+      slideTimer: 0,
+      slideCooldown: 0,
+      isAttacking: false,
+      attackTimer: 0,
+      attackHitIds: new Set(),
+      hurtTimer: 0,
+      animTime: 0,
+      spawnX: 80,
+      spawnY: 380,
+      afterimages: []
+    };
+
+    const particles = [];
+    const jumpRings = [];
+    const playerBullets = [];
+    const enemyProjectiles = [];
+    const pickups = [];
+
+    function showBanner(text, duration = 2.6) {
+      gameState.bannerText = text;
+      gameState.bannerTimer = duration;
+    }
+
+    function resetGame(startImmediately = true) {
+      level = createLevelData();
+      player.x = 80;
+      player.y = 380;
+      player.vx = 0;
+      player.vy = 0;
+      player.w = 28;
+      player.h = 48;
+      player.hp = 100;
+      player.maxHp = 100;
+      player.weapon = "gun";
+      player.shootCooldown = 0;
+      player.muzzleFlashTimer = 0;
+      player.facing = 1;
+      player.onGround = false;
+      player.jumpsLeft = 2;
+      player.isSliding = false;
+      player.slideTimer = 0;
+      player.slideCooldown = 0;
+      player.isAttacking = false;
+      player.attackTimer = 0;
+      player.attackHitIds.clear();
+      player.hurtTimer = 0;
+      player.spawnX = 80;
+      player.spawnY = 380;
+      player.afterimages = [];
+
+      if (touchWpn1 && touchWpn2) {
+        touchWpn1.classList.add("selected");
+        touchWpn2.classList.remove("selected");
+      }
+
+      particles.length = 0;
+      jumpRings.length = 0;
+      playerBullets.length = 0;
+      enemyProjectiles.length = 0;
+      pickups.length = 0;
+
+      gameState.elapsedTime = 0;
+      gameState.targetHits = 0;
+      gameState.enemiesDefeated = 0;
+      gameState.mistakes = 0;
+      gameState.dialogSign = null;
+      gameState.cameraX = 0;
+      gameState.cameraY = 0;
+      gameState.screenShake = 0;
+
+      if (startImmediately) {
+        gameState.phase = "playing";
+        startOverlay.classList.add("hidden");
+        winOverlay.classList.add("hidden");
+        showBanner("任務開始：按【1】用步槍射擊、按【2】換開山刀，回收 3 枚無線電模組！", 3.8);
+      }
+    }
+
+    document.getElementById("btn-start-game").addEventListener("click", () => {
+      sfx.init();
+      resetGame(true);
+    });
+
+    document.getElementById("btn-play-again").addEventListener("click", () => {
+      sfx.init();
+      resetGame(true);
+    });
+
+    btnRestartHud.addEventListener("click", () => {
+      sfx.init();
+      resetGame(true);
+    });
+
+    // =========================================================================
+    // 6. 粒子、子彈與戰地補給掉落系統
+    // =========================================================================
+    function spawnParticles(x, y, count, colors, speedMin, speedMax, gravity = 300, life = 0.45, size = 4) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = speedMin + Math.random() * (speedMax - speedMin);
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 40,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          life,
+          maxLife: life,
+          gravity,
+          size: size * (0.7 + Math.random() * 0.6)
+        });
+      }
+    }
+
+    function spawnDoubleJumpEffect(x, y) {
+      jumpRings.push({
+        x,
+        y,
+        rx: 8,
+        ry: 3,
+        maxRx: 34,
+        life: 0.35,
+        maxLife: 0.35
+      });
+      spawnParticles(x, y, 14, ["#fef08a", "#86efac", "#38bdf8", "#ffffff"], 40, 150, 120, 0.42, 4);
+    }
+
+    function spawnHitSparks(x, y) {
+      spawnParticles(x, y, 16, ["#fffbeb", "#fde047", "#fb923c", "#ef4444"], 90, 260, 420, 0.36, 4);
+    }
+
+    function spawnSlideDust(x, y, dir) {
+      particles.push({
+        x: x - dir * 8 + (Math.random() - 0.5) * 8,
+        y: y - 4,
+        vx: -dir * (35 + Math.random() * 55),
+        vy: -(15 + Math.random() * 35),
+        color: Math.random() > 0.45 ? "#a8a29e" : "#78716c",
+        life: 0.28,
+        maxLife: 0.28,
+        gravity: 40,
+        size: 4
+      });
+    }
+
+    function maybeDropMedkit(x, y, chance = 0.45) {
+      if (Math.random() < chance) {
+        pickups.push({
+          x: x - 10,
+          y: y - 20,
+          w: 20,
+          h: 20,
+          vy: -190,
+          heal: 25,
+          life: 18
+        });
+      }
+    }
+
+    // =========================================================================
+    // 7. 碰撞與物理輔助函式
+    // =========================================================================
+    function rectsOverlap(a, b) {
+      return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    }
+
+    function getAllSolidBlocks() {
+      const activeBridges = level.switchBridges.filter((b) => b.active);
+      const intactCrates = level.crates.filter((c) => !c.broken);
+      const arenaWalls = level.boss.active && !level.boss.defeated
+        ? [
+            { x: level.boss.arenaMinX - 24, y: 0, w: 24, h: 440, style: "bunker" },
+            { x: level.boss.arenaMaxX, y: 0, w: 24, h: 440, style: "bunker" }
+          ]
+        : [];
+      return [...level.blocks, ...activeBridges, ...intactCrates, ...arenaWalls];
+    }
+
+    function canStandUp() {
+      const testBox = {
+        x: player.x + 2,
+        y: player.y + player.h - 48,
+        w: player.w - 4,
+        h: 48
+      };
+      const solids = getAllSolidBlocks();
+      for (const b of solids) {
+        if (rectsOverlap(testBox, b)) return false;
+      }
+      return true;
+    }
+
+    function damagePlayer(amount, knockDir = -1) {
+      if (player.hurtTimer > 0) return;
+      player.hp = Math.max(0, player.hp - amount);
+      player.hurtTimer = 0.9;
+      player.vx = knockDir * 210;
+      player.vy = -210;
+      sfx.hurt();
+      gameState.screenShake = 0.18;
+      spawnParticles(player.x + player.w / 2, player.y + player.h / 2, 12, ["#ef4444", "#fca5a5", "#fef08a"], 60, 170, 260, 0.38, 4);
+
+      if (player.hp <= 0) {
+        respawnAtCheckpoint();
+      }
+    }
+
+    function respawnAtCheckpoint() {
+      gameState.mistakes += 1;
+      sfx.hurt();
+      gameState.screenShake = 0.24;
+      spawnParticles(player.x + player.w / 2, player.y + player.h / 2, 18, ["#ef4444", "#fca5a5", "#ffffff"], 60, 180, 260, 0.45, 5);
+
+      player.x = player.spawnX;
+      player.y = player.spawnY - 48;
+      player.vx = 0;
+      player.vy = 0;
+      player.hp = player.maxHp;
+      player.isSliding = false;
+      player.h = 48;
+      player.w = 28;
+      player.jumpsLeft = 2;
+      player.hurtTimer = 0.9;
+      enemyProjectiles.length = 0;
+
+      // 若在首領戰中陣亡，重置首領狀態讓玩家重新挑戰
+      if (level.boss.active && !level.boss.defeated) {
+        level.boss.active = false;
+        level.boss.hp = level.boss.maxHp;
+        level.boss.phase2 = false;
+        level.boss.x = 6620;
+        level.boss.vx = 0;
+        level.boss.dir = -1;
+        level.boss.state = "idle";
+        level.boss.stateTimer = 1.4;
+        const finalT = level.targets.find((t) => t.type === "final");
+        if (finalT) finalT.activated = false;
+      }
+
+      showBanner("已撤回最近前哨檢查點並恢復滿血（無線電模組進度保留）", 2.5);
+    }
+
+    // 統一處理機關木靶被子彈或開山刀命中的邏輯
+    function activateTarget(t) {
+      t.shake = 0.35;
+      gameState.targetHits += 1;
+      sfx.hitTarget();
+      spawnHitSparks(t.x, t.y - 32);
+      gameState.screenShake = 0.1;
+
+      if (t.type === "practice") {
+        t.activated = true;
+        showBanner("命中新兵訓練靶！武器攻擊判定已確認！", 2.0);
+      } else if (t.type === "bridgeA" && !t.activated) {
+        t.activated = true;
+        level.switchBridges.filter((b) => b.group === "bridgeA").forEach((b) => (b.active = true));
+        sfx.mechanismOpen();
+        showBanner("工兵浮橋機關已啟動！湄公河斷谷升起了鋼板橋！", 2.8);
+      } else if (t.type === "bridgeB" && !t.activated) {
+        t.activated = true;
+        const bTargets = level.targets.filter((item) => item.type === "bridgeB");
+        const litCount = bTargets.filter((item) => item.activated).length;
+        if (litCount >= 2) {
+          level.switchBridges.filter((b) => b.group === "bridgeB").forEach((b) => (b.active = true));
+          sfx.mechanismOpen();
+          showBanner("雙重信號鎖定！通往山脊高地的鋼板階梯已展開！", 2.8);
+        } else {
+          showBanner(`信號靶已擊響 (${litCount}/2)，請尋找另一座信號靶！`, 2.5);
+        }
+      } else if (t.type === "final") {
+        if (!level.finalAltar.crystalsInserted) {
+          const count = level.crystals.filter((c) => c.collected).length;
+          showBanner(`無線電台尚未接通！請先在左側電台按【E】裝入全部模組 (${count}/3)`, 2.8);
+        } else if (!level.boss.active && !level.boss.defeated) {
+          t.activated = true;
+          level.boss.active = true;
+          level.boss.state = "burst_prep";
+          level.boss.stateTimer = 1.1;
+          sfx.bossAlert();
+          gameState.screenShake = 0.25;
+          showBanner("⚠️ 警報！敵軍重裝首領【黑豹 MK-IV】封鎖了 LZ 停機坪！擊毀它以呼叫直升機！", 4.2);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 8. 主更新迴圈 (Update)
+    // =========================================================================
+    function update(dt) {
+      if (gameState.phase !== "playing") {
+        player.animTime += dt;
+        return;
+      }
+
+      gameState.elapsedTime += dt;
+      player.animTime += dt;
+      if (gameState.bannerTimer > 0) gameState.bannerTimer -= dt;
+      if (gameState.screenShake > 0) gameState.screenShake = Math.max(0, gameState.screenShake - dt);
+      if (player.hurtTimer > 0) player.hurtTimer = Math.max(0, player.hurtTimer - dt);
+      if (player.slideCooldown > 0) player.slideCooldown = Math.max(0, player.slideCooldown - dt);
+      if (player.shootCooldown > 0) player.shootCooldown = Math.max(0, player.shootCooldown - dt);
+      if (player.muzzleFlashTimer > 0) player.muzzleFlashTimer = Math.max(0, player.muzzleFlashTimer - dt);
+
+      // 更新移動平台
+      for (const mp of level.movingPlatforms) {
+        const oldX = mp.x;
+        const oldY = mp.y;
+        mp.t += dt * (mp.speed / 100);
+        const factor = (Math.sin(mp.t) + 1) * 0.5;
+        mp.x = mp.startX + (mp.endX - mp.startX) * factor;
+        mp.y = mp.startY + (mp.endY - mp.startY) * factor;
+        mp.dx = mp.x - oldX;
+        mp.dy = mp.y - oldY;
+      }
+
+      if (player.onGround) {
+        for (const mp of level.movingPlatforms) {
+          const footBox = { x: player.x, y: player.y + player.h, w: player.w, h: 4 };
+          if (rectsOverlap(footBox, mp)) {
+            player.x += mp.dx;
+            player.y += mp.dy;
+          }
+        }
+      }
+
+      // 直升機降落動畫 (擊敗 Boss 後降落)
+      if (level.finalAltar.portalOpen) {
+        const targetHeliY = level.finalAltar.portalY - 96;
+        level.finalAltar.heliY += (targetHeliY - level.finalAltar.heliY) * Math.min(1, dt * 3.2);
+      }
+
+      // --- 戰術滑鏟 ---
+      if (input.slidePressed) {
+        input.slidePressed = false;
+        if (player.onGround && !player.isSliding && player.slideCooldown <= 0) {
+          player.isSliding = true;
+          player.slideTimer = 0.36;
+          player.slideCooldown = 0.45;
+          player.y += player.h - 24;
+          player.h = 24;
+          player.w = 34;
+          sfx.slide();
+        }
+      }
+
+      if (player.isSliding) {
+        player.slideTimer -= dt;
+        player.vx = player.facing * 425;
+        spawnSlideDust(player.x + player.w / 2, player.y + player.h, player.facing);
+        if (Math.random() < 0.7) {
+          player.afterimages.push({
+            x: player.x,
+            y: player.y,
+            facing: player.facing,
+            life: 0.16,
+            maxLife: 0.16
+          });
+        }
+        if (player.slideTimer <= 0 || !player.onGround) {
+          if (canStandUp()) {
+            player.isSliding = false;
+            player.y -= 48 - player.h;
+            player.h = 48;
+            player.w = 28;
+          } else {
+            player.vx = player.facing * 260;
+          }
+        }
+      } else {
+        const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+        if (moveDir !== 0) {
+          player.facing = moveDir;
+          player.vx = moveDir * 270;
+        } else {
+          player.vx *= Math.pow(0.0005, dt);
+          if (Math.abs(player.vx) < 8) player.vx = 0;
+        }
+      }
+
+      // --- 跳躍與空中二連跳 ---
+      if (input.jumpPressed) {
+        input.jumpPressed = false;
+        if (!player.isSliding || canStandUp()) {
+          if (player.isSliding) {
+            player.isSliding = false;
+            player.y -= 48 - player.h;
+            player.h = 48;
+            player.w = 28;
+          }
+          if (player.onGround) {
+            player.vy = -560;
+            player.onGround = false;
+            player.jumpsLeft = 1;
+            sfx.jump();
+            spawnParticles(player.x + player.w / 2, player.y + player.h, 7, ["#a8a29e", "#65a30d"], 30, 90, 200, 0.3, 4);
+          } else if (player.jumpsLeft > 0) {
+            player.vy = -525;
+            player.jumpsLeft = 0;
+            sfx.doubleJump();
+            spawnDoubleJumpEffect(player.x + player.w / 2, player.y + player.h);
+          }
+        }
+      }
+
+      // --- 雙武器攻擊系統：【1】M16 突擊步槍 / 【2】戰術開山刀 ---
+      if (input.attackPressed) {
+        input.attackPressed = false;
+        if (player.weapon === "gun") {
+          if (player.shootCooldown <= 0) {
+            player.shootCooldown = 0.18;
+            player.muzzleFlashTimer = 0.08;
+            sfx.shootGun();
+            const muzzleX = player.facing === 1 ? player.x + player.w + 14 : player.x - 18;
+            const muzzleY = player.isSliding ? player.y + 9 : player.y + 21;
+            playerBullets.push({
+              x: muzzleX,
+              y: muzzleY,
+              vx: player.facing * 880,
+              w: 12,
+              h: 4,
+              damage: 15,
+              life: 0.85
+            });
+            // 槍口火光與彈殼粒子
+            spawnParticles(muzzleX, muzzleY, 4, ["#fef08a", "#fb923c", "#ffffff"], 40, 120, 80, 0.14, 3);
+          }
+        } else {
+          if (!player.isAttacking) {
+            player.isAttacking = true;
+            player.attackTimer = 0.25;
+            player.attackHitIds.clear();
+          }
+        }
+      }
+
+      // 更新開山刀近戰揮擊判定 (【2】拿刀)
+      if (player.isAttacking) {
+        player.attackTimer -= dt;
+        const atkBox = {
+          x: player.facing === 1 ? player.x + player.w - 4 : player.x - 48,
+          y: player.y + 2,
+          w: 52,
+          h: Math.max(38, player.h)
+        };
+
+        // 揮擊命中靶標
+        for (const t of level.targets) {
+          const tBox = { x: t.x - 18, y: t.y - 54, w: 36, h: 54 };
+          if (!player.attackHitIds.has(t.id) && rectsOverlap(atkBox, tBox)) {
+            player.attackHitIds.add(t.id);
+            activateTarget(t);
+          }
+        }
+
+        // 揮擊命中補給箱
+        for (let i = 0; i < level.crates.length; i++) {
+          const c = level.crates[i];
+          const cKey = `crate_${i}`;
+          if (!c.broken && !player.attackHitIds.has(cKey) && rectsOverlap(atkBox, c)) {
+            player.attackHitIds.add(cKey);
+            c.broken = true;
+            gameState.targetHits += 1;
+            sfx.hitTarget();
+            sfx.breakCrate();
+            spawnHitSparks(c.x + c.w / 2, c.y + c.h / 2);
+            spawnParticles(c.x + c.w / 2, c.y + c.h / 2, 12, ["#4d7c0f", "#854d0e", "#365314"], 70, 200, 480, 0.45, 5);
+            maybeDropMedkit(c.x + c.w / 2, c.y + c.h / 2, 0.55);
+          }
+        }
+
+        // 揮擊命中巡邏敵兵 (35 高傷害)
+        for (const en of level.enemies) {
+          if (!en.alive) continue;
+          if (!player.attackHitIds.has(en.id) && rectsOverlap(atkBox, en)) {
+            player.attackHitIds.add(en.id);
+            damageEnemy(en, 35, player.facing);
+          }
+        }
+
+        // 揮擊命中 Boss (35 高傷害)
+        if (level.boss.active && !level.boss.defeated && !player.attackHitIds.has("boss")) {
+          if (rectsOverlap(atkBox, level.boss)) {
+            player.attackHitIds.add("boss");
+            damageBoss(35);
+          }
+        }
+
+        if (player.attackTimer <= 0) {
+          player.isAttacking = false;
+        }
+      }
+
+      // 更新我方步槍子彈 (【1】拿槍)
+      const solidBlocksForBullets = getAllSolidBlocks();
+      for (let i = playerBullets.length - 1; i >= 0; i--) {
+        const b = playerBullets[i];
+        b.life -= dt;
+        b.x += b.vx * dt;
+        if (b.life <= 0) {
+          playerBullets.splice(i, 1);
+          continue;
+        }
+
+        let hitSomething = false;
+
+        // 命中巡邏敵兵 (15 傷害)
+        for (const en of level.enemies) {
+          if (en.alive && rectsOverlap(b, en)) {
+            damageEnemy(en, b.damage, Math.sign(b.vx));
+            hitSomething = true;
+            break;
+          }
+        }
+        if (hitSomething) {
+          playerBullets.splice(i, 1);
+          continue;
+        }
+
+        // 命中 Boss (15 傷害)
+        if (level.boss.active && !level.boss.defeated && rectsOverlap(b, level.boss)) {
+          damageBoss(b.damage);
+          playerBullets.splice(i, 1);
+          continue;
+        }
+
+        // 命中軍用木靶開關
+        for (const t of level.targets) {
+          const tBox = { x: t.x - 16, y: t.y - 54, w: 32, h: 54 };
+          if (rectsOverlap(b, tBox)) {
+            activateTarget(t);
+            hitSomething = true;
+            break;
+          }
+        }
+        if (hitSomething) {
+          playerBullets.splice(i, 1);
+          continue;
+        }
+
+        // 命中軍用木質補給箱
+        for (let ci = 0; ci < level.crates.length; ci++) {
+          const c = level.crates[ci];
+          if (!c.broken && rectsOverlap(b, c)) {
+            c.broken = true;
+            gameState.targetHits += 1;
+            sfx.hitTarget();
+            sfx.breakCrate();
+            spawnHitSparks(c.x + c.w / 2, c.y + c.h / 2);
+            spawnParticles(c.x + c.w / 2, c.y + c.h / 2, 12, ["#4d7c0f", "#854d0e", "#365314"], 70, 200, 480, 0.45, 5);
+            maybeDropMedkit(c.x + c.w / 2, c.y + c.h / 2, 0.55);
+            hitSomething = true;
+            break;
+          }
+        }
+        if (hitSomething) {
+          playerBullets.splice(i, 1);
+          continue;
+        }
+
+        // 命中實心牆壁/沙包
+        for (const sb of solidBlocksForBullets) {
+          if (rectsOverlap(b, sb)) {
+            spawnHitSparks(b.x, b.y);
+            hitSomething = true;
+            break;
+          }
+        }
+        if (hitSomething) {
+          playerBullets.splice(i, 1);
+        }
+      }
+
+      for (const t of level.targets) {
+        if (t.shake > 0) t.shake = Math.max(0, t.shake - dt);
+      }
+
+      // --- 物理積分與碰撞解析 ---
+      const solids = [...getAllSolidBlocks(), ...level.movingPlatforms];
+
+      player.x += player.vx * dt;
+      for (const b of solids) {
+        if (rectsOverlap(player, b)) {
+          if (player.vx > 0) player.x = b.x - player.w;
+          else if (player.vx < 0) player.x = b.x + b.w;
+          player.vx = 0;
+        }
+      }
+
+      player.vy = Math.min(920, player.vy + 1650 * dt);
+      player.y += player.vy * dt;
+      player.onGround = false;
+
+      for (const b of solids) {
+        if (rectsOverlap(player, b)) {
+          if (player.vy > 0) {
+            player.y = b.y - player.h;
+            player.vy = 0;
+            player.onGround = true;
+            player.jumpsLeft = 2;
+          } else if (player.vy < 0) {
+            player.y = b.y + b.h;
+            player.vy = 0;
+          }
+        }
+      }
+
+      // 墜入泥河或碰觸竹樁陷阱
+      if (player.y > H + 40) {
+        respawnAtCheckpoint();
+        return;
+      }
+      for (const hz of level.hazards) {
+        if (rectsOverlap(player, hz)) {
+          respawnAtCheckpoint();
+          return;
+        }
+      }
+
+      // --- 更新叢林巡邏敵兵 ---
+      updateEnemies(dt);
+
+      // --- 更新終點首領「黑豹 MK-IV」 ---
+      updateBoss(dt);
+
+      // --- 更新敵方子彈與迫擊砲彈 ---
+      updateEnemyProjectiles(dt);
+
+      // --- 更新戰地急救包拾取 ---
+      for (let i = pickups.length - 1; i >= 0; i--) {
+        const pk = pickups[i];
+        pk.life -= dt;
+        pk.vy = Math.min(600, pk.vy + 980 * dt);
+        pk.y += pk.vy * dt;
+        for (const sb of solids) {
+          if (rectsOverlap(pk, sb) && pk.vy > 0) {
+            pk.y = sb.y - pk.h;
+            pk.vy = 0;
+          }
+        }
+        if (rectsOverlap(player, pk)) {
+          const oldHp = player.hp;
+          player.hp = Math.min(player.maxHp, player.hp + pk.heal);
+          sfx.heal();
+          spawnParticles(pk.x + 10, pk.y + 10, 14, ["#4ade80", "#bbf7d0", "#ffffff"], 40, 140, 100, 0.45, 4);
+          showBanner(`拾取戰地急救包！生命值恢復 +${player.hp - oldHp} HP`, 2.0);
+          pickups.splice(i, 1);
+          continue;
+        }
+        if (pk.life <= 0) pickups.splice(i, 1);
+      }
+
+      // --- 回收加密無線電模組 ---
+      for (const cr of level.crystals) {
+        if (!cr.collected) {
+          const crBox = { x: cr.x - 16, y: cr.y - 16, w: 32, h: 32 };
+          if (rectsOverlap(player, crBox)) {
+            cr.collected = true;
+            const total = level.crystals.filter((c) => c.collected).length;
+            sfx.collectCrystal();
+            spawnParticles(cr.x, cr.y, 24, [cr.color, cr.glow, "#ffffff"], 60, 210, 140, 0.55, 5);
+            showBanner(`回收無線電組件【${cr.name}】！任務進度：${total} / 3`, 3.0);
+          }
+        }
+      }
+
+      // --- 檢查點旗幟自動觸發 ---
+      for (const cp of level.checkpoints) {
+        if (!cp.activated && Math.abs(player.x + player.w / 2 - cp.x) < 38 && Math.abs(player.y + player.h - cp.y) < 60) {
+          cp.activated = true;
+          player.spawnX = cp.x - player.w / 2;
+          player.spawnY = cp.y;
+          sfx.checkpoint();
+          spawnParticles(cp.x, cp.y - 44, 16, ["#fde047", "#4ade80", "#ffffff"], 40, 140, 100, 0.5, 4);
+          showBanner(`前哨檢查點已建立：${cp.name}`, 2.3);
+        }
+      }
+
+      // --- E 鍵互動 (情報牌 / 終點野戰無線電台) ---
+      let nearbySign = null;
+      for (const sg of level.signs) {
+        if (Math.abs(player.x + player.w / 2 - sg.x) < 46 && Math.abs(player.y + player.h - sg.y) < 60) {
+          nearbySign = sg;
+          break;
+        }
+      }
+      if (!nearbySign) {
+        gameState.dialogSign = null;
+      }
+
+      if (input.interactPressed) {
+        input.interactPressed = false;
+        if (Math.abs(player.x + player.w / 2 - level.finalAltar.x) < 56 && Math.abs(player.y + player.h - level.finalAltar.y) < 70) {
+          const collectedCount = level.crystals.filter((c) => c.collected).length;
+          if (level.finalAltar.crystalsInserted) {
+            showBanner("無線電組件已安裝！請攻擊右側【信號塔主開關】啟動撤離信號！", 2.8);
+          } else if (collectedCount < 3) {
+            sfx.interact();
+            showBanner(`無線電組件不足 (${collectedCount}/3)！請返回雨林搜尋全部 3 枚組件！`, 3.0);
+          } else {
+            level.finalAltar.crystalsInserted = true;
+            sfx.collectCrystal();
+            spawnParticles(level.finalAltar.x, level.finalAltar.y - 46, 26, ["#4ade80", "#38bdf8", "#fb923c", "#ffffff"], 60, 200, 120, 0.6, 5);
+            showBanner("已安裝全部 3 枚無線電組件！請射擊或揮擊右側【信號塔主開關】！", 3.4);
+          }
+        } else if (nearbySign) {
+          sfx.interact();
+          gameState.dialogSign = gameState.dialogSign === nearbySign ? null : nearbySign;
+        }
+      }
+
+      // --- 登上 LZ 救援直升機通關 ---
+      if (level.finalAltar.portalOpen) {
+        const heliBox = {
+          x: level.finalAltar.portalX - 36,
+          y: level.finalAltar.portalY - 96,
+          w: 72,
+          h: 96
+        };
+        if (rectsOverlap(player, heliBox)) {
+          gameState.phase = "win";
+          sfx.win();
+          const mins = String(Math.floor(gameState.elapsedTime / 60)).padStart(2, "0");
+          const secs = String(Math.floor(gameState.elapsedTime % 60)).padStart(2, "0");
+          document.getElementById("stat-time").textContent = `${mins}:${secs}`;
+          document.getElementById("stat-crystals").textContent = `${level.crystals.filter((c) => c.collected).length} / 3`;
+          document.getElementById("stat-hits").textContent = `${gameState.enemiesDefeated} / ${gameState.mistakes}`;
+          winOverlay.classList.remove("hidden");
+          return;
+        }
+      }
+
+      // --- 更新粒子、光環與殘影 ---
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= dt;
+        p.vy += p.gravity * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      for (let i = jumpRings.length - 1; i >= 0; i--) {
+        const r = jumpRings[i];
+        r.life -= dt;
+        const progress = 1 - r.life / r.maxLife;
+        r.rx = 8 + (r.maxRx - 8) * progress;
+        r.ry = 3 + 9 * progress;
+        if (r.life <= 0) jumpRings.splice(i, 1);
+      }
+
+      for (let i = player.afterimages.length - 1; i >= 0; i--) {
+        player.afterimages[i].life -= dt;
+        if (player.afterimages[i].life <= 0) player.afterimages.splice(i, 1);
+      }
+
+      // --- 平滑鏡頭跟隨 ---
+      const targetCamX = Math.max(0, Math.min(LEVEL_WIDTH - W, player.x + player.w / 2 + player.facing * 75 - W * 0.42));
+      gameState.cameraX += (targetCamX - gameState.cameraX) * Math.min(1, dt * 8.5);
+    }
+
+    function damageEnemy(en, dmg, hitDir) {
+      en.hp -= dmg;
+      en.hurtFlash = 0.14;
+      en.x = Math.max(en.minX, Math.min(en.maxX - en.w, en.x + hitDir * 10));
+      sfx.hitTarget();
+      spawnHitSparks(en.x + en.w / 2, en.y + en.h / 2);
+
+      if (en.hp <= 0) {
+        en.alive = false;
+        gameState.enemiesDefeated += 1;
+        sfx.breakCrate();
+        spawnParticles(en.x + en.w / 2, en.y + en.h / 2, 18, ["#4d7c0f", "#fde047", "#ef4444", "#ffffff"], 60, 210, 320, 0.48, 5);
+        maybeDropMedkit(en.x + en.w / 2, en.y + en.h / 2, 0.48);
+      }
+    }
+
+    function updateEnemies(dt) {
+      const pCenterX = player.x + player.w / 2;
+      const pCenterY = player.y + player.h / 2;
+
+      for (const en of level.enemies) {
+        if (!en.alive) continue;
+        en.animTime += dt;
+        if (en.hurtFlash > 0) en.hurtFlash = Math.max(0, en.hurtFlash - dt);
+
+        const eCenterX = en.x + en.w / 2;
+        const eCenterY = en.y + en.h / 2;
+        const dx = pCenterX - eCenterX;
+        const dy = Math.abs(pCenterY - eCenterY);
+
+        if (en.kind === "rifleman") {
+          const inSight = Math.abs(dx) < 380 && dy < 75;
+          if (inSight) {
+            en.dir = dx >= 0 ? 1 : -1;
+            en.shootTimer -= dt;
+            if (en.shootTimer <= 0) {
+              en.shootTimer = 1.65;
+              sfx.enemyShoot();
+              const bx = en.dir === 1 ? en.x + en.w + 6 : en.x - 14;
+              const by = en.y + 19;
+              enemyProjectiles.push({
+                kind: "bullet",
+                x: bx,
+                y: by,
+                vx: en.dir * 340,
+                vy: 0,
+                w: 10,
+                h: 4,
+                damage: 15,
+                life: 1.8
+              });
+            }
+          } else {
+            en.x += en.dir * 58 * dt;
+            if (en.x <= en.minX) {
+              en.x = en.minX;
+              en.dir = 1;
+            } else if (en.x + en.w >= en.maxX) {
+              en.x = en.maxX - en.w;
+              en.dir = -1;
+            }
+          }
+        } else if (en.kind === "scout") {
+          const inCharge = Math.abs(dx) < 270 && dy < 75;
+          if (inCharge) {
+            en.dir = dx >= 0 ? 1 : -1;
+            en.x += en.dir * 185 * dt;
+            en.x = Math.max(en.minX, Math.min(en.maxX - en.w, en.x));
+          } else {
+            en.x += en.dir * 95 * dt;
+            if (en.x <= en.minX) {
+              en.x = en.minX;
+              en.dir = 1;
+            } else if (en.x + en.w >= en.maxX) {
+              en.x = en.maxX - en.w;
+              en.dir = -1;
+            }
+          }
+        }
+
+        // 接觸傷害
+        if (rectsOverlap(player, en)) {
+          damagePlayer(en.kind === "scout" ? 18 : 14, dx >= 0 ? 1 : -1);
+        }
+      }
+    }
+
+    function damageBoss(dmg) {
+      const boss = level.boss;
+      if (!boss.active || boss.defeated) return;
+      boss.hp = Math.max(0, boss.hp - dmg);
+      boss.hurtFlash = 0.12;
+      sfx.hitTarget();
+      spawnHitSparks(boss.x + boss.w / 2, boss.y + boss.h / 2);
+
+      if (!boss.phase2 && boss.hp > 0 && boss.hp <= boss.maxHp * 0.5) {
+        boss.phase2 = true;
+        sfx.bossAlert();
+        gameState.screenShake = 0.25;
+        showBanner("🔥 首領【黑豹 MK-IV】裝甲受損進入狂暴第二階段！解鎖重裝衝鋒！", 3.4);
+      }
+
+      if (boss.hp <= 0) {
+        boss.defeated = true;
+        boss.active = false;
+        gameState.enemiesDefeated += 1;
+        sfx.explosion();
+        gameState.screenShake = 0.45;
+        for (let k = 0; k < 4; k++) {
+          spawnParticles(
+            boss.x + 20 + k * 24,
+            boss.y + 20 + (k % 2) * 24,
+            22,
+            ["#fef08a", "#fb923c", "#ef4444", "#57534e", "#ffffff"],
+            80,
+            300,
+            350,
+            0.75,
+            6
+          );
+        }
+        // 開啟 LZ 撤離直升機降落
+        level.finalAltar.portalOpen = true;
+        sfx.mechanismOpen();
+        sfx.helicopterArrive();
+        showBanner("🎉 首領【黑豹 MK-IV】已摧毀！UH-1 救援直升機正在降落 LZ-01 停機坪！", 4.5);
+      }
+    }
+
+    function updateBoss(dt) {
+      const boss = level.boss;
+      if (!boss.active || boss.defeated) return;
+
+      if (boss.hurtFlash > 0) boss.hurtFlash = Math.max(0, boss.hurtFlash - dt);
+      boss.wheelAngle += boss.vx * dt * 0.08;
+
+      const pCenterX = player.x + player.w / 2;
+      const bCenterX = boss.x + boss.w / 2;
+
+      if (boss.state === "idle") {
+        boss.dir = pCenterX < bCenterX ? -1 : 1;
+        // 緩慢調整陣位
+        boss.vx = boss.dir * (boss.phase2 ? 75 : 48);
+        boss.x += boss.vx * dt;
+        boss.x = Math.max(boss.arenaMinX + 20, Math.min(boss.arenaMaxX - boss.w - 20, boss.x));
+
+        boss.stateTimer -= dt;
+        if (boss.stateTimer <= 0) {
+          const roll = Math.random();
+          if (boss.phase2 && roll < 0.34) {
+            boss.state = "charge_prep";
+            boss.stateTimer = 0.85;
+            boss.vx = 0;
+            sfx.bossAlert();
+          } else if (roll < 0.68) {
+            boss.state = "burst_prep";
+            boss.stateTimer = 0.55;
+            boss.vx = 0;
+          } else {
+            boss.state = "mortar_prep";
+            boss.stateTimer = 0.65;
+            boss.vx = 0;
+          }
+        }
+      } else if (boss.state === "burst_prep") {
+        boss.dir = pCenterX < bCenterX ? -1 : 1;
+        boss.stateTimer -= dt;
+        if (boss.stateTimer <= 0) {
+          boss.state = "burst_fire";
+          boss.burstCount = 3;
+          boss.burstDelay = 0;
+        }
+      } else if (boss.state === "burst_fire") {
+        boss.burstDelay -= dt;
+        if (boss.burstDelay <= 0 && boss.burstCount > 0) {
+          boss.burstDelay = boss.phase2 ? 0.24 : 0.32;
+          boss.burstCount -= 1;
+          sfx.bossCannon();
+          gameState.screenShake = 0.08;
+          const muzzleX = boss.dir === -1 ? boss.x - 14 : boss.x + boss.w + 4;
+          // 交替高低彈道：高彈道可滑鏟閃避，低彈道可跳躍閃避
+          const muzzleY = boss.burstCount % 2 === 1 ? boss.y + 22 : boss.y + 48;
+          enemyProjectiles.push({
+            kind: "shell",
+            x: muzzleX,
+            y: muzzleY,
+            vx: boss.dir * (boss.phase2 ? 430 : 360),
+            vy: 0,
+            w: 14,
+            h: 8,
+            damage: 20,
+            life: 2.2
+          });
+          spawnParticles(muzzleX, muzzleY + 4, 8, ["#fef08a", "#fb923c", "#ef4444"], 50, 150, 100, 0.22, 4);
+        }
+        if (boss.burstCount <= 0 && boss.burstDelay <= 0) {
+          boss.state = "idle";
+          boss.stateTimer = boss.phase2 ? 0.95 : 1.3;
+        }
+      } else if (boss.state === "mortar_prep") {
+        boss.stateTimer -= dt;
+        if (boss.stateTimer <= 0) {
+          sfx.bossCannon();
+          gameState.screenShake = 0.14;
+          const count = boss.phase2 ? 3 : 2;
+          for (let m = 0; m < count; m++) {
+            const targetX = Math.max(
+              boss.arenaMinX + 40,
+              Math.min(boss.arenaMaxX - 40, pCenterX + (m - (count - 1) / 2) * 145)
+            );
+            const flightTime = 1.15 + m * 0.12;
+            const startX = boss.x + boss.w / 2;
+            const startY = boss.y + 8;
+            const vx = (targetX - startX) / flightTime;
+            const gravity = 820;
+            const vy = (432 - startY - 0.5 * gravity * flightTime * flightTime) / flightTime;
+            enemyProjectiles.push({
+              kind: "mortar",
+              x: startX,
+              y: startY,
+              vx,
+              vy,
+              gravity,
+              targetX,
+              w: 12,
+              h: 12,
+              damage: 22,
+              life: flightTime + 0.15
+            });
+          }
+          boss.state = "idle";
+          boss.stateTimer = boss.phase2 ? 1.1 : 1.45;
+        }
+      } else if (boss.state === "charge_prep") {
+        boss.dir = pCenterX < bCenterX ? -1 : 1;
+        boss.stateTimer -= dt;
+        if (boss.stateTimer <= 0) {
+          boss.state = "charging";
+          boss.vx = boss.dir * 430;
+          sfx.bossCannon();
+        }
+      } else if (boss.state === "charging") {
+        boss.x += boss.vx * dt;
+        spawnSlideDust(boss.x + boss.w / 2, boss.y + boss.h, boss.dir);
+        if (boss.x <= boss.arenaMinX + 10) {
+          boss.x = boss.arenaMinX + 10;
+          boss.vx = 0;
+          boss.dir = 1;
+          boss.state = "idle";
+          boss.stateTimer = 1.0;
+          gameState.screenShake = 0.16;
+        } else if (boss.x + boss.w >= boss.arenaMaxX - 10) {
+          boss.x = boss.arenaMaxX - boss.w - 10;
+          boss.vx = 0;
+          boss.dir = -1;
+          boss.state = "idle";
+          boss.stateTimer = 1.0;
+          gameState.screenShake = 0.16;
+        }
+      }
+
+      if (rectsOverlap(player, boss)) {
+        damagePlayer(22, pCenterX < bCenterX ? -1 : 1);
+      }
+    }
+
+    function updateEnemyProjectiles(dt) {
+      const solids = getAllSolidBlocks();
+      for (let i = enemyProjectiles.length - 1; i >= 0; i--) {
+        const pr = enemyProjectiles[i];
+        pr.life -= dt;
+        if (pr.kind === "mortar") {
+          pr.vy += pr.gravity * dt;
+        }
+        pr.x += pr.vx * dt;
+        pr.y += pr.vy * dt;
+
+        // 命中主角
+        if (rectsOverlap(pr, player)) {
+          if (pr.kind === "mortar") {
+            sfx.explosion();
+            spawnParticles(pr.x, pr.y, 16, ["#fef08a", "#fb923c", "#ef4444"], 60, 200, 260, 0.4, 5);
+          }
+          damagePlayer(pr.damage, pr.vx >= 0 ? 1 : -1);
+          enemyProjectiles.splice(i, 1);
+          continue;
+        }
+
+        // 命中地形或沙包掩體
+        let hitWall = false;
+        for (const sb of solids) {
+          if (rectsOverlap(pr, sb)) {
+            if (pr.kind === "mortar") {
+              sfx.explosion();
+              spawnParticles(pr.x, sb.y - 4, 16, ["#fef08a", "#fb923c", "#ef4444", "#78716c"], 60, 200, 260, 0.42, 5);
+            } else {
+              spawnHitSparks(pr.x, pr.y);
+            }
+            hitWall = true;
+            break;
+          }
+        }
+        if (hitWall || pr.life <= 0) {
+          enemyProjectiles.splice(i, 1);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 9. 越戰熱帶叢林像素美術繪製系統
+    // =========================================================================
+    function drawPixelRect(x, y, w, h, fill, outline = null) {
+      ctx.fillStyle = fill;
+      ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+      if (outline) {
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(Math.round(x) + 1, Math.round(y) + 1, Math.round(w) - 2, Math.round(h) - 2);
+      }
+    }
+
+    // 繪製主角阿凱 (支援【1】M16 步槍與【2】戰術開山刀即時外觀切換)
+    function drawProtagonist(px, py, facing, state, animTime, weapon = "gun", alpha = 1) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      const centerX = Math.round(px + (state === "slide" ? 17 : 14));
+      const bottomY = Math.round(py + (state === "slide" ? 24 : 48));
+      ctx.translate(centerX, bottomY);
+      ctx.scale(facing, 1);
+
+      const outline = "#161a12";
+
+      if (state === "slide") {
+        // 棕色無線電背包 + 天線
+        drawPixelRect(-20, -20, 10, 12, "#8a4b24", outline);
+        drawPixelRect(-18, -32, 2, 12, "#d1d5db");
+        // 藍橘條紋作戰服 + 軍綠戰術背心
+        drawPixelRect(-14, -18, 22, 12, "#0084d1", outline);
+        drawPixelRect(-12, -13, 18, 4, "#ff7315");
+        drawPixelRect(-8, -18, 10, 12, "#4d6b3c", outline);
+        // 雙腿與棕軍靴
+        drawPixelRect(6, -12, 14, 8, "#3a3e47", outline);
+        drawPixelRect(16, -12, 8, 8, "#6b3b1e", outline);
+        // 滑鏟持槍或持刀
+        if (weapon === "gun") {
+          drawPixelRect(4, -18, 22, 5, "#1e293b", "#090d16");
+          drawPixelRect(12, -21, 7, 3, "#334155");
+          drawPixelRect(10, -13, 4, 6, "#475569");
+        } else {
+          drawPixelRect(10, -17, 18, 4, "#cbd5e1", "#334155");
+        }
+        // 頭部與軍綠頭帶
+        drawPixelRect(-10, -28, 18, 15, "#f4b98c", outline);
+        drawPixelRect(-12, -31, 21, 7, "#5b2c16", outline);
+        drawPixelRect(-11, -26, 20, 3, "#4d7c0f");
+        drawPixelRect(2, -23, 3, 3, "#1a2234");
+        ctx.restore();
+        return;
+      }
+
+      const isMoving = state === "walk" || state === "run";
+      const freq = state === "run" ? 16 : 10;
+      const swing = isMoving ? Math.sin(animTime * freq) : 0;
+      const bob = state === "idle" ? Math.round(Math.sin(animTime * 4) * 1) : Math.abs(swing) * -2;
+
+      // 1. 棕色野戰無線電背包 + 摺疊天線
+      drawPixelRect(-15, -34 + bob, 9, 17, "#8a4b24", outline);
+      drawPixelRect(-13, -31 + bob, 5, 5, "#4d6b3c");
+      drawPixelRect(-13, -48 + bob, 2, 14, "#9ca3af");
+      drawPixelRect(-14, -50 + bob, 4, 3, "#ef4444");
+
+      // 2. 後腿 & 軍靴
+      const backLegX = Math.round(-5 - swing * 6);
+      const backLegY = state === "jump" ? -16 : -14;
+      drawPixelRect(backLegX, backLegY, 8, 9, "#262930", outline);
+      drawPixelRect(backLegX, backLegY + 8, 9, 6, "#482510", outline);
+
+      // 3. 前腿 & 軍靴
+      const frontLegX = Math.round(-2 + swing * 6);
+      const frontLegY = state === "jump" ? -17 : -14;
+      drawPixelRect(frontLegX, frontLegY, 8, 9, "#3a3e47", outline);
+      drawPixelRect(frontLegX, frontLegY + 8, 9, 6, "#6b3b1e", outline);
+
+      // 4. 藍底亮橘條紋外套 + 軍綠戰術背心胸掛
+      drawPixelRect(-9, -32 + bob, 18, 19, "#0084d1", outline);
+      drawPixelRect(1, -31 + bob, 4, 4, "#f0f4f8");
+      drawPixelRect(-8, -24 + bob, 16, 5, "#ff7315");
+      drawPixelRect(-7, -32 + bob, 4, 18, "#4d6b3c", outline);
+      drawPixelRect(3, -32 + bob, 4, 18, "#4d6b3c", outline);
+      drawPixelRect(-5, -20 + bob, 12, 5, "#3f5830", outline);
+
+      // 5. 雙武器繪製：【1】M16 突擊步槍 vs 【2】戰術開山刀
+      if (weapon === "gun") {
+        const recoil = player.muzzleFlashTimer > 0 ? -2 : 0;
+        // 持槍手臂
+        drawPixelRect(-2, -28 + bob, 14, 6, "#0084d1", outline);
+        drawPixelRect(10, -28 + bob, 5, 5, "#f4b98c", outline);
+        // M16 槍托、機匣、提把、彈匣與槍管
+        drawPixelRect(-6 + recoil, -29 + bob, 8, 6, "#1f2937", "#090d16");
+        drawPixelRect(2 + recoil, -30 + bob, 16, 6, "#1e293b", "#090d16");
+        drawPixelRect(5 + recoil, -33 + bob, 9, 3, "#334155"); // 提把
+        drawPixelRect(10 + recoil, -24 + bob, 4, 8, "#475569", "#090d16"); // 彈匣
+        drawPixelRect(18 + recoil, -28 + bob, 12, 3, "#64748b"); // 槍管
+        drawPixelRect(23 + recoil, -31 + bob, 2, 3, "#94a3b8"); // 三角準星
+        // 射擊槍口火光
+        if (player.muzzleFlashTimer > 0) {
+          ctx.fillStyle = "#fef08a";
+          ctx.fillRect(30 + recoil, -31 + bob, 10, 9);
+          ctx.fillStyle = "#fb923c";
+          ctx.fillRect(33 + recoil, -29 + bob, 9, 5);
+        }
+      } else if (state === "attack") {
+        // 開山刀大力揮擊
+        drawPixelRect(2, -29 + bob, 13, 6, "#0084d1", outline);
+        drawPixelRect(12, -29 + bob, 5, 6, "#f4b98c", outline);
+        drawPixelRect(15, -32 + bob, 4, 12, "#3f230d", outline);
+        drawPixelRect(19, -30 + bob, 24, 6, "#94a3b8", outline);
+        drawPixelRect(20, -29 + bob, 22, 2, "#f1f5f9");
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.88)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(16, -24 + bob, 30, -0.85, 0.65);
+        ctx.stroke();
+      } else {
+        // 持開山刀待機/奔跑
+        const armX = Math.round(-3 - swing * 5);
+        drawPixelRect(armX, -29 + bob, 7, 13, "#0084d1", outline);
+        drawPixelRect(armX, -23 + bob, 7, 3, "#ff7315");
+        drawPixelRect(armX, -18 + bob, 7, 4, "#f4b98c", outline);
+        drawPixelRect(armX + 4, -22 + bob, 15, 4, "#cbd5e1", "#334155");
+      }
+
+      // 6. 頭部與五官
+      drawPixelRect(-10, -49 + bob, 20, 18, "#f4b98c", outline);
+      drawPixelRect(-1, -41 + bob, 3, 4, "#1a2234");
+      drawPixelRect(6, -41 + bob, 3, 4, "#1a2234");
+      drawPixelRect(0, -41 + bob, 1, 1, "#ffffff");
+      drawPixelRect(7, -41 + bob, 1, 1, "#ffffff");
+
+      // 7. 深棕色亂翹頭髮 + 叢林綠戰術頭帶
+      drawPixelRect(-12, -53 + bob, 23, 8, "#5b2c16", outline);
+      drawPixelRect(-12, -47 + bob, 6, 9, "#5b2c16");
+      drawPixelRect(-7, -46 + bob, 4, 4, "#5b2c16");
+      drawPixelRect(2, -46 + bob, 5, 3, "#5b2c16");
+      drawPixelRect(-11, -46 + bob, 22, 3, "#4d7c0f");
+      drawPixelRect(-15, -45 + bob, 4, 3, "#65a30d");
+
+      ctx.restore();
+    }
+
+    // 繪製巡邏敵兵 (叢林步槍兵 & 突擊偵察兵)
+    function drawEnemy(en, camX) {
+      const sx = Math.round(en.x - camX);
+      if (sx < -60 || sx > W + 60) return;
+
+      ctx.save();
+      const centerX = Math.round(sx + en.w / 2);
+      const bottomY = Math.round(en.y + en.h);
+      ctx.translate(centerX, bottomY);
+      ctx.scale(en.dir, 1);
+
+      const swing = Math.sin(en.animTime * (en.kind === "scout" ? 14 : 9)) * 4;
+      const outline = "#11160e";
+
+      // 軍靴與長褲
+      drawPixelRect(-6 - swing, -14, 7, 14, "#293322", outline);
+      drawPixelRect(1 + swing, -14, 7, 14, "#36442d", outline);
+
+      // 橄欖綠/深迷彩作戰服
+      const bodyColor = en.hurtFlash > 0 ? "#ffffff" : en.kind === "rifleman" ? "#4d6b3c" : "#3f5233";
+      drawPixelRect(-9, -32, 18, 19, bodyColor, outline);
+      drawPixelRect(-7, -23, 14, 4, "#78350f"); // 彈藥腰帶
+
+      // 頭部與頭盔/頭巾
+      drawPixelRect(-8, -46, 16, 15, en.hurtFlash > 0 ? "#ffffff" : "#e5a97c", outline);
+      drawPixelRect(3, -40, 3, 3, "#111827");
+      if (en.kind === "rifleman") {
+        // 熱帶鋼盔
+        drawPixelRect(-10, -49, 20, 7, "#365314", outline);
+        drawPixelRect(-9, -45, 18, 2, "#a3e635");
+        // 敵軍步槍
+        drawPixelRect(-2, -26, 24, 4, "#1e293b", "#090d16");
+        drawPixelRect(8, -22, 4, 6, "#78350f");
+      } else {
+        // 紅色突擊頭帶與突擊刀
+        drawPixelRect(-9, -47, 18, 5, "#991b1b", outline);
+        drawPixelRect(6, -25, 16, 4, "#cbd5e1", "#1e293b");
+      }
+
+      ctx.restore();
+
+      // 受傷時顯示敵兵頭頂迷你血條
+      if (en.hp < en.maxHp) {
+        const bw = 32;
+        const bx = Math.round(sx + en.w / 2 - bw / 2);
+        const by = Math.round(en.y - 10);
+        ctx.fillStyle = "#18181b";
+        ctx.fillRect(bx, by, bw, 5);
+        ctx.fillStyle = "#ef4444";
+        ctx.fillRect(bx + 1, by + 1, Math.max(0, (bw - 2) * (en.hp / en.maxHp)), 3);
+      }
+    }
+
+    // 繪製終點首領：重裝裝甲指揮車「黑豹 MK-IV」
+    function drawBoss(boss, camX) {
+      if (!boss.active || boss.defeated) return;
+      const sx = Math.round(boss.x - camX);
+      const sy = Math.round(boss.y);
+
+      ctx.save();
+      const cx = Math.round(sx + boss.w / 2);
+      const by = Math.round(sy + boss.h);
+      ctx.translate(cx, by);
+      ctx.scale(boss.dir, 1);
+
+      const outline = "#121610";
+      const armorMain = boss.hurtFlash > 0 ? "#ffffff" : boss.phase2 ? "#7f1d1d" : "#3f5830";
+      const armorTrim = boss.hurtFlash > 0 ? "#fef08a" : boss.phase2 ? "#b91c1c" : "#577544";
+
+      // 1. 履帶底盤與鋼輪
+      drawPixelRect(-54, -20, 108, 20, "#1f2937", outline);
+      for (let wx = -44; wx <= 36; wx += 20) {
+        drawPixelRect(wx, -16, 12, 12, "#4b5563", "#090d16");
+        ctx.fillStyle = "#9ca3af";
+        ctx.fillRect(wx + 4, -12, 4, 4);
+      }
+
+      // 2. 重型斜角裝甲車身
+      drawPixelRect(-50, -48, 100, 30, armorMain, outline);
+      drawPixelRect(-44, -44, 88, 8, armorTrim);
+      // 紅星戰術徽記
+      drawPixelRect(-8, -36, 16, 14, "#1e293b", "#facc15");
+      ctx.fillStyle = "#ef4444";
+      ctx.fillRect(-4, -32, 8, 6);
+
+      // 3. 旋轉砲塔與主砲管
+      drawPixelRect(-30, -68, 60, 22, armorTrim, outline);
+      // 頂部迫擊砲管
+      drawPixelRect(-16, -78, 12, 12, "#334155", outline);
+      // 主機砲砲管
+      const cannonGlow = boss.state === "burst_prep" || boss.state === "burst_fire" ? "#ef4444" : "#334155";
+      drawPixelRect(26, -60, 36, 9, "#1e293b", outline);
+      drawPixelRect(56, -62, 8, 13, cannonGlow, outline);
+
+      // 4. 狂暴 / 衝鋒警示燈
+      const beaconOn = boss.state === "charge_prep" || boss.state === "charging" || (boss.phase2 && Math.floor(player.animTime * 10) % 2 === 0);
+      drawPixelRect(0, -76, 10, 8, beaconOn ? "#facc15" : "#475569", outline);
+
+      ctx.restore();
+    }
+
+    function drawAmbientHelicopter(x, y, scale, time) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      ctx.fillStyle = "rgba(32, 46, 28, 0.55)";
+      ctx.fillRect(-26, -8, 42, 16);
+      ctx.fillRect(-46, -4, 22, 6);
+      ctx.fillRect(-48, -10, 4, 12);
+      ctx.fillRect(-20, 10, 32, 2);
+      ctx.fillRect(-14, 8, 2, 3);
+      ctx.fillRect(4, 8, 2, 3);
+      const rotorW = 36 + Math.sin(time * 45) * 28;
+      ctx.fillRect(-5 - rotorW, -13, rotorW * 2, 2);
+      ctx.restore();
+    }
+
+    function drawBackground(camX) {
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+      skyGrad.addColorStop(0, "#3b5238");
+      skyGrad.addColorStop(0.35, "#857f47");
+      skyGrad.addColorStop(0.72, "#d99b52");
+      skyGrad.addColorStop(1, "#e9c46a");
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.fillStyle = "rgba(254, 240, 138, 0.28)";
+      ctx.fillRect(710, 56, 92, 92);
+      ctx.fillStyle = "#fef3c7";
+      ctx.fillRect(726, 72, 60, 60);
+
+      const heli1X = ((680 - camX * 0.05 + player.animTime * 18) % (W + 200)) - 100;
+      const heli2X = ((540 - camX * 0.04 + player.animTime * 14) % (W + 200)) - 100;
+      drawAmbientHelicopter(heli1X, 88 + Math.sin(player.animTime * 2) * 4, 1.0, player.animTime);
+      drawAmbientHelicopter(heli2X, 124 + Math.cos(player.animTime * 2.2) * 3, 0.72, player.animTime + 1);
+
+      ctx.fillStyle = "rgba(254, 243, 199, 0.25)";
+      for (let i = 0; i < 12; i++) {
+        const cx = ((i * 360 - camX * 0.08) % (W + 260) + (W + 260)) % (W + 260) - 130;
+        const cy = 62 + (i % 3) * 36;
+        ctx.fillRect(cx, cy, 120, 14);
+        ctx.fillRect(cx + 24, cy - 8, 68, 10);
+      }
+
+      for (let i = -1; i < 12; i++) {
+        const mx = i * 240 - (camX * 0.18) % 240;
+        const mh = 140 + ((i + 5) % 3) * 48;
+        ctx.fillStyle = "#3f5936";
+        ctx.fillRect(mx + 16, H - 100 - mh, 188, mh + 100);
+        ctx.fillRect(mx + 48, H - 136 - mh, 120, 42);
+        ctx.fillStyle = "rgba(217, 185, 115, 0.22)";
+        ctx.fillRect(mx, H - 155, 240, 24);
+      }
+
+      for (let i = -1; i < 18; i++) {
+        const tx = i * 160 - (camX * 0.38) % 160;
+        if (i % 4 === 2) {
+          ctx.fillStyle = "#2b3b24";
+          ctx.fillRect(tx + 34, H - 220, 8, 130);
+          ctx.fillRect(tx + 74, H - 220, 8, 130);
+          ctx.fillRect(tx + 26, H - 236, 64, 22);
+          ctx.fillRect(tx + 20, H - 252, 76, 12);
+          ctx.fillRect(tx + 34, H - 262, 48, 10);
+        } else {
+          ctx.fillStyle = "#362618";
+          ctx.fillRect(tx + 50, H - 210, 12, 120);
+          ctx.fillStyle = "#2d4c24";
+          ctx.fillRect(tx + 18, H - 226, 76, 18);
+          ctx.fillRect(tx + 28, H - 242, 56, 16);
+          ctx.fillRect(tx + 10, H - 212, 24, 14);
+          ctx.fillRect(tx + 78, H - 212, 24, 14);
+        }
+      }
+    }
+
+    function drawBlock(b, camX) {
+      const sx = Math.round(b.x - camX);
+      if (sx + b.w < -40 || sx > W + 40) return;
+
+      if (b.style === "jungle") {
+        ctx.fillStyle = "#5c3a21";
+        ctx.fillRect(sx, b.y, b.w, b.h);
+        ctx.fillStyle = "#462b17";
+        for (let gx = 8; gx < b.w - 8; gx += 24) {
+          for (let gy = 20; gy < b.h - 8; gy += 24) {
+            ctx.fillRect(sx + gx, b.y + gy, 8, 8);
+          }
+        }
+        ctx.fillStyle = "#3f7d20";
+        ctx.fillRect(sx, b.y, b.w, 12);
+        ctx.fillStyle = "#65a30d";
+        ctx.fillRect(sx, b.y, b.w, 5);
+        ctx.fillStyle = "#3f7d20";
+        for (let gx = 4; gx < b.w - 8; gx += 14) {
+          ctx.fillRect(sx + gx, b.y + 12, 7, 5);
+        }
+        ctx.strokeStyle = "#22160c";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(sx + 1, b.y + 1, b.w - 2, b.h - 2);
+      } else if (b.style === "bunker") {
+        ctx.fillStyle = "#57534e";
+        ctx.fillRect(sx, b.y, b.w, b.h);
+        for (let gx = 0; gx < b.w; gx += 36) {
+          for (let gy = 0; gy < b.h; gy += 18) {
+            ctx.fillStyle = (gx + gy) % 36 === 0 ? "#857a5c" : "#6e654b";
+            ctx.fillRect(sx + gx + 2, b.y + gy + 2, Math.min(32, b.w - gx - 4), Math.min(14, b.h - gy - 4));
+            ctx.strokeStyle = "#292524";
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(sx + gx + 1, b.y + gy + 1, Math.min(34, b.w - gx - 2), Math.min(16, b.h - gy - 2));
+          }
+        }
+        ctx.fillStyle = "#4d7c0f";
+        ctx.fillRect(sx, b.y, b.w, 5);
+      } else if (b.style === "timber") {
+        ctx.fillStyle = "#854d0e";
+        ctx.fillRect(sx, b.y, b.w, b.h);
+        ctx.fillStyle = "#a16207";
+        ctx.fillRect(sx, b.y, b.w, 6);
+        for (let bx = 12; bx < b.w; bx += 18) {
+          ctx.fillStyle = "#451a03";
+          ctx.fillRect(sx + bx, b.y, 2, b.h);
+        }
+        ctx.strokeStyle = "#291405";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(sx + 1, b.y + 1, b.w - 2, b.h - 2);
+      }
+    }
+
+    function drawWorld(camX) {
+      // 1. 危險區
+      for (const hz of level.hazards) {
+        const sx = Math.round(hz.x - camX);
+        if (sx + hz.w < -40 || sx > W + 40) continue;
+        if (hz.type === "water") {
+          ctx.fillStyle = "rgba(87, 83, 62, 0.9)";
+          ctx.fillRect(sx, hz.y, hz.w, hz.h);
+          ctx.fillStyle = "#a8a27e";
+          const wave = Math.sin(player.animTime * 5) * 4;
+          for (let wx = 6; wx < hz.w - 16; wx += 28) {
+            ctx.fillRect(sx + wx + wave, hz.y + 3, 14, 4);
+          }
+        } else if (hz.type === "bamboo_spikes") {
+          for (let sp = 0; sp < hz.w; sp += 16) {
+            ctx.fillStyle = "#a3e635";
+            ctx.beginPath();
+            ctx.moveTo(sx + sp, hz.y + hz.h);
+            ctx.lineTo(sx + sp + 8, hz.y);
+            ctx.lineTo(sx + sp + 16, hz.y + hz.h);
+            ctx.closePath();
+            ctx.fill();
+            ctx.strokeStyle = "#1a2e05";
+            ctx.stroke();
+          }
+        }
+      }
+
+      // 2. 實心方塊地形 (含首領戰封鎖牆)
+      for (const b of getAllSolidBlocks()) {
+        if (b.broken) continue;
+        drawBlock(b, camX);
+      }
+
+      // 3. 未啟動的浮橋虛線提示
+      for (const br of level.switchBridges) {
+        if (br.active) continue;
+        const sx = Math.round(br.x - camX);
+        ctx.strokeStyle = "rgba(251, 191, 36, 0.45)";
+        ctx.setLineDash([5, 5]);
+        ctx.strokeRect(sx, br.y, br.w, br.h);
+        ctx.setLineDash([]);
+      }
+
+      // 4. 移動鋼板吊籃
+      for (const mp of level.movingPlatforms) {
+        const sx = Math.round(mp.x - camX);
+        drawPixelRect(sx, mp.y, mp.w, mp.h, "#4d6b3c", "#1a2414");
+        ctx.fillStyle = "#f59e0b";
+        ctx.fillRect(sx + 6, mp.y + 4, mp.w - 12, 4);
+      }
+
+      // 5. 前線木質情報牌
+      for (const sg of level.signs) {
+        const sx = Math.round(sg.x - camX);
+        drawPixelRect(sx - 3, sg.y - 26, 6, 26, "#451a03", "#1c0a00");
+        drawPixelRect(sx - 18, sg.y - 44, 36, 22, "#4d6b3c", "#1a2414");
+        ctx.fillStyle = "#fef08a";
+        ctx.fillRect(sx - 12, sg.y - 38, 24, 3);
+        ctx.fillRect(sx - 12, sg.y - 31, 18, 3);
+
+        if (Math.abs(player.x + player.w / 2 - sg.x) < 46) {
+          drawFloatingHint(sx, sg.y - 54, "按 E 查閱情報");
+        }
+      }
+
+      // 6. 檢查點野戰通訊旗幟
+      for (const cp of level.checkpoints) {
+        const sx = Math.round(cp.x - camX);
+        drawPixelRect(sx - 3, cp.y - 54, 6, 54, "#94a3b8", "#1e293b");
+        drawPixelRect(sx - 14, cp.y - 10, 28, 10, "#475569", "#1e293b");
+        const flagColor = cp.activated ? "#f59e0b" : "#475569";
+        drawPixelRect(sx + 3, cp.y - 52, 22, 14, flagColor, "#1e293b");
+        if (cp.activated) {
+          ctx.fillStyle = "#fef08a";
+          ctx.fillRect(sx + 9, cp.y - 48, 8, 6);
+        }
+      }
+
+      // 7. 軍用訓練木靶 / 信號開關
+      for (const t of level.targets) {
+        const shakeX = t.shake > 0 ? Math.sin(t.shake * 65) * 5 : 0;
+        const sx = Math.round(t.x - camX + shakeX);
+        drawPixelRect(sx - 4, t.y - 36, 8, 36, "#5c3419", "#1f1108");
+        drawPixelRect(sx - 16, t.y - 54, 32, 32, t.activated ? "#fef08a" : "#78716c", "#1c1917");
+        drawPixelRect(sx - 10, t.y - 48, 20, 20, t.activated ? "#22c55e" : "#dc2626");
+        drawPixelRect(sx - 4, t.y - 42, 8, 8, "#ffffff");
+      }
+
+      // 8. 3 枚加密無線電模組
+      for (const cr of level.crystals) {
+        if (cr.collected) continue;
+        const sx = Math.round(cr.x - camX);
+        const bobY = Math.round(cr.y + Math.sin(player.animTime * 4 + cr.id) * 5);
+        ctx.fillStyle = cr.glow + "55";
+        ctx.beginPath();
+        ctx.arc(sx, bobY, 20, 0, Math.PI * 2);
+        ctx.fill();
+        drawPixelRect(sx - 11, bobY - 11, 22, 22, "#1e293b", "#ffffff");
+        drawPixelRect(sx - 7, bobY - 7, 14, 14, cr.color);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(sx - 3, bobY - 3, 6, 6);
+      }
+
+      // 9. 戰地急救包掉落物
+      for (const pk of pickups) {
+        const sx = Math.round(pk.x - camX);
+        const sy = Math.round(pk.y + Math.sin(player.animTime * 6) * 2);
+        drawPixelRect(sx, sy, pk.w, pk.h, "#f8fafc", "#14532d");
+        ctx.fillStyle = "#16a34a";
+        ctx.fillRect(sx + 8, sy + 4, 4, 12);
+        ctx.fillRect(sx + 4, sy + 8, 12, 4);
+      }
+
+      // 10. 終點撤離機關：野戰無線電台 + LZ 救援直升機
+      {
+        const ax = Math.round(level.finalAltar.x - camX);
+        const ay = level.finalAltar.y;
+        drawPixelRect(ax - 24, ay - 36, 48, 36, "#3f5830", "#141d0f");
+        drawPixelRect(ax - 30, ay - 10, 60, 10, "#29381f", "#141d0f");
+        drawPixelRect(ax - 2, ay - 62, 4, 26, "#cbd5e1");
+
+        if (level.finalAltar.crystalsInserted) {
+          level.crystals.forEach((cr, idx) => {
+            const cx = ax - 16 + idx * 16;
+            const cy = ay - 24;
+            drawPixelRect(cx - 5, cy - 5, 10, 10, cr.color, "#ffffff");
+          });
+        }
+
+        if (Math.abs(player.x + player.w / 2 - level.finalAltar.x) < 56 && !level.boss.active) {
+          drawFloatingHint(
+            ax,
+            ay - 70,
+            level.finalAltar.crystalsInserted ? "攻擊右側信號塔主開關！" : "按 E 裝入無線電模組"
+          );
+        }
+
+        const px = Math.round(level.finalAltar.portalX - camX);
+        const py = level.finalAltar.portalY;
+        drawPixelRect(px - 56, py - 6, 112, 8, "#334155", "#0f172a");
+        ctx.fillStyle = "#facc15";
+        ctx.font = "bold 12px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("LZ-01", px, py - 10);
+
+        if (level.finalAltar.portalOpen) {
+          ctx.strokeStyle = "#4ade80";
+          ctx.setLineDash([6, 4]);
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(ax, ay - 60);
+          ctx.lineTo(px, level.finalAltar.heliY + 40);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          const hy = Math.round(level.finalAltar.heliY);
+          drawPixelRect(px - 88, hy + 26, 48, 12, "#3f6212", "#1a2e05");
+          drawPixelRect(px - 94, hy + 12, 8, 26, "#4d7c0f", "#1a2e05");
+          drawPixelRect(px - 42, hy + 16, 76, 40, "#4d7c0f", "#1a2e05");
+          drawPixelRect(px + 14, hy + 20, 20, 22, "#38bdf8", "#0c4a6e");
+          drawPixelRect(px - 18, hy + 22, 24, 32, "#1e293b", "#fef08a");
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(px - 10, hy + 54);
+          ctx.lineTo(px - 10, py - 6);
+          ctx.moveTo(px + 2, hy + 54);
+          ctx.lineTo(px + 2, py - 6);
+          ctx.stroke();
+          drawPixelRect(px - 36, hy + 62, 68, 5, "#94a3b8");
+          const bladeSpan = 45 + Math.sin(player.animTime * 55) * 42;
+          drawPixelRect(px - 4, hy + 8, 8, 8, "#334155");
+          drawPixelRect(px - bladeSpan, hy + 5, bladeSpan * 2, 4, "#e2e8f0");
+
+          drawFloatingHint(px, hy - 14, "救援直升機已就位，登機撤離！");
+        }
+      }
+
+      // 11. 繪製叢林巡邏敵軍與終點首領
+      for (const en of level.enemies) {
+        if (en.alive) drawEnemy(en, camX);
+      }
+      drawBoss(level.boss, camX);
+
+      // 12. 滑鏟短拖尾殘影
+      for (const ai of player.afterimages) {
+        drawProtagonist(ai.x - camX, ai.y, ai.facing, "slide", player.animTime, player.weapon, (ai.life / ai.maxLife) * 0.42);
+      }
+
+      // 13. 繪製主角阿凱
+      let pState = "idle";
+      if (player.isSliding) pState = "slide";
+      else if (player.isAttacking && player.weapon === "knife") pState = "attack";
+      else if (!player.onGround) pState = "jump";
+      else if (Math.abs(player.vx) > 25) pState = "walk";
+
+      const hurtBlink = player.hurtTimer > 0 && Math.floor(player.hurtTimer * 20) % 2 === 0;
+      drawProtagonist(player.x - camX, player.y, player.facing, pState, player.animTime, player.weapon, hurtBlink ? 0.45 : 1);
+
+      // 14. 繪製雙方子彈與迫擊砲彈
+      for (const b of playerBullets) {
+        const bx = Math.round(b.x - camX);
+        drawPixelRect(bx, b.y, b.w, b.h, "#fef08a");
+        ctx.fillStyle = "#fb923c";
+        ctx.fillRect(bx + (b.vx > 0 ? 0 : 6), b.y + 1, 6, 2);
+      }
+
+      for (const pr of enemyProjectiles) {
+        const px = Math.round(pr.x - camX);
+        if (pr.kind === "mortar") {
+          drawPixelRect(px - 5, pr.y - 5, 10, 10, "#1e293b", "#ef4444");
+          // 地面落點紅色警示圈
+          const tx = Math.round(pr.targetX - camX);
+          ctx.strokeStyle = "rgba(239, 68, 68, 0.85)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(tx, 438, 18, 5, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          drawPixelRect(px, pr.y, pr.w, pr.h, "#ef4444");
+          ctx.fillStyle = "#fef08a";
+          ctx.fillRect(px + 2, pr.y + 1, pr.w - 4, 2);
+        }
+      }
+
+      // 15. 二連跳像素光環
+      for (const r of jumpRings) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(253, 224, 71, ${r.life / r.maxLife})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(r.x - camX, r.y, r.rx, r.ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 16. 像素粒子
+      for (const p of particles) {
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillRect(Math.round(p.x - camX - p.size / 2), Math.round(p.y - p.size / 2), Math.round(p.size), Math.round(p.size));
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function drawFloatingHint(x, y, text) {
+      ctx.font = "bold 12px 'Noto Sans TC', sans-serif";
+      const tw = ctx.measureText(text).width + 16;
+      ctx.fillStyle = "rgba(18, 26, 15, 0.9)";
+      ctx.fillRect(x - tw / 2, y - 20, tw, 22);
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x - tw / 2, y - 20, tw, 22);
+      ctx.fillStyle = "#fef08a";
+      ctx.textAlign = "center";
+      ctx.fillText(text, x, y - 5);
+    }
+
+    // =========================================================================
+    // 10. 繁體中文戰術 HUD 介面 (生命值 + 1步槍/2軍刀切換欄 + 首領血條)
+    // =========================================================================
+    function drawHUD() {
+      // 左上角角色、生命值與無線電進度面板
+      ctx.fillStyle = "rgba(18, 26, 15, 0.88)";
+      ctx.fillRect(14, 12, 376, 58);
+      ctx.strokeStyle = "#6b8458";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(14, 12, 376, 58);
+
+      // 主角頭像縮圖
+      drawPixelRect(22, 20, 42, 42, "#0084d1", "#0f1710");
+      drawPixelRect(24, 37, 38, 7, "#ff7315");
+      drawPixelRect(28, 22, 30, 14, "#f4b98c");
+      drawPixelRect(26, 20, 34, 6, "#5b2c16");
+      drawPixelRect(26, 25, 34, 3, "#4d7c0f");
+
+      // 主角生命值血條 (HP)
+      ctx.fillStyle = "#fefce8";
+      ctx.font = "bold 12px 'Noto Sans TC', sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`阿凱 HP ${player.hp}/${player.maxHp}`, 72, 30);
+
+      const hpBarX = 166;
+      const hpBarY = 20;
+      const hpBarW = 132;
+      const hpBarH = 12;
+      ctx.fillStyle = "#1c1917";
+      ctx.fillRect(hpBarX, hpBarY, hpBarW, hpBarH);
+      const hpRatio = Math.max(0, player.hp / player.maxHp);
+      ctx.fillStyle = hpRatio > 0.5 ? "#22c55e" : hpRatio > 0.25 ? "#f59e0b" : "#ef4444";
+      ctx.fillRect(hpBarX + 1, hpBarY + 1, Math.round((hpBarW - 2) * hpRatio), hpBarH - 2);
+      ctx.strokeStyle = "#86a373";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(hpBarX, hpBarY, hpBarW, hpBarH);
+
+      // 擊殺數顯示
+      ctx.fillStyle = "#fde047";
+      ctx.font = "bold 12px 'Noto Sans TC', sans-serif";
+      ctx.fillText(`擊破:${gameState.enemiesDefeated}`, 308, 30);
+
+      // 3 枚無線電組件狀態槽
+      level.crystals.forEach((cr, i) => {
+        const cx = 80 + i * 102;
+        const cy = 51;
+        ctx.fillStyle = cr.collected ? cr.color : "#293524";
+        ctx.fillRect(cx - 6, cy - 6, 12, 12);
+        ctx.strokeStyle = cr.collected ? "#ffffff" : "#6b8458";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(cx - 6, cy - 6, 12, 12);
+
+        ctx.fillStyle = cr.collected ? "#fef08a" : "#9cb090";
+        ctx.font = "bold 12px 'Noto Sans TC', sans-serif";
+        ctx.fillText(cr.collected ? cr.name : "未回收", cx + 11, cy + 4);
+      });
+
+      // 雙武器快速切換欄：【1】M16 步槍 / 【2】戰術開山刀
+      const gunActive = player.weapon === "gun";
+      drawPixelRect(14, 74, 164, 30, gunActive ? "rgba(180, 83, 9, 0.94)" : "rgba(18, 26, 15, 0.86)", gunActive ? "#fde047" : "#6b8458");
+      ctx.fillStyle = gunActive ? "#fef08a" : "#cbd5e1";
+      ctx.font = "bold 13px 'Noto Sans TC', sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("【1】M16 突擊步槍", 24, 94);
+
+      drawPixelRect(184, 74, 164, 30, !gunActive ? "rgba(180, 83, 9, 0.94)" : "rgba(18, 26, 15, 0.86)", !gunActive ? "#fde047" : "#6b8458");
+      ctx.fillStyle = !gunActive ? "#fef08a" : "#cbd5e1";
+      ctx.fillText("【2】戰術開山刀", 194, 94);
+
+      // 首領戰大型血條 (Boss Active)
+      if (level.boss.active && !level.boss.defeated) {
+        const bw = 460;
+        const bh = 38;
+        const bx = (W - bw) / 2;
+        const by = 52;
+        ctx.fillStyle = "rgba(24, 12, 12, 0.92)";
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx, by, bw, bh);
+
+        ctx.fillStyle = "#fecaca";
+        ctx.font = "bold 13px 'Noto Sans TC', sans-serif";
+        ctx.textAlign = "left";
+        const phaseLabel = level.boss.phase2 ? "【狂暴第二階段】" : "";
+        ctx.fillText(`☠️ ${level.boss.name} ${phaseLabel}`, bx + 12, by + 16);
+
+        ctx.textAlign = "right";
+        ctx.fillText(`${level.boss.hp} / ${level.boss.maxHp}`, bx + bw - 12, by + 16);
+
+        const barX = bx + 12;
+        const barY = by + 22;
+        const barW = bw - 24;
+        ctx.fillStyle = "#271414";
+        ctx.fillRect(barX, barY, barW, 10);
+        ctx.fillStyle = level.boss.phase2 ? "#f97316" : "#dc2626";
+        ctx.fillRect(barX, barY, Math.round(barW * (level.boss.hp / level.boss.maxHp)), 10);
+      }
+
+      // 中上方動態戰報提示橫幅
+      if (gameState.bannerTimer > 0 && gameState.bannerText) {
+        ctx.font = "bold 14px 'Noto Sans TC', sans-serif";
+        const bw = Math.min(W - 40, ctx.measureText(gameState.bannerText).width + 36);
+        const bx = (W - bw) / 2;
+        const by = level.boss.active && !level.boss.defeated ? 98 : 112;
+        ctx.fillStyle = "rgba(18, 26, 15, 0.92)";
+        ctx.fillRect(bx, by, bw, 32);
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx, by, bw, 32);
+        ctx.fillStyle = "#fef3c7";
+        ctx.textAlign = "center";
+        ctx.fillText(gameState.bannerText, W / 2, by + 21);
+      }
+
+      // 前線情報牌閱讀對話框
+      if (gameState.dialogSign) {
+        const dw = 560;
+        const dh = 94;
+        const dx = (W - dw) / 2;
+        const dy = H - dh - 26;
+        ctx.fillStyle = "rgba(18, 26, 15, 0.95)";
+        ctx.fillRect(dx, dy, dw, dh);
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(dx, dy, dw, dh);
+
+        ctx.fillStyle = "#facc15";
+        ctx.font = "bold 15px 'Noto Sans TC', sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(`📻 ${gameState.dialogSign.title}（再按 E 關閉）`, dx + 18, dy + 28);
+
+        ctx.fillStyle = "#e7efe2";
+        ctx.font = "14px 'Noto Sans TC', sans-serif";
+        ctx.fillText(gameState.dialogSign.text, dx + 18, dy + 56, dw - 36);
+      }
+
+      // 底部操作快捷列
+      ctx.fillStyle = "rgba(18, 26, 15, 0.76)";
+      ctx.fillRect(14, H - 28, 630, 22);
+      ctx.fillStyle = "#d5e0ce";
+      ctx.font = "12px 'Noto Sans TC', sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText("操作：1 拿槍 / 2 拿刀 ｜ 左鍵 射擊或揮刀 ｜ ← → 移動 ｜ 空白鍵 二連跳 ｜ Ctrl 滑鏟 ｜ E 互動", 22, H - 13);
+    }
+
+    // =========================================================================
+    // 11. 主遊戲迴圈
+    // =========================================================================
+    let lastTimestamp = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.033, (now - lastTimestamp) / 1000);
+      lastTimestamp = now;
+
+      update(dt);
+
+      ctx.save();
+      if (gameState.screenShake > 0) {
+        const mag = gameState.screenShake * 18;
+        ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+      }
+      drawBackground(gameState.cameraX);
+      drawWorld(gameState.cameraX);
+      if (gameState.phase === "playing") {
+        drawHUD();
+      }
+      ctx.restore();
+
+      requestAnimationFrame(loop);
+    }
+
+    window.__GAME_DEBUG__ = {
+      getState: () => ({
+        phase: gameState.phase,
+        playerX: player.x,
+        playerY: player.y,
+        hp: player.hp,
+        weapon: player.weapon,
+        onGround: player.onGround,
+        jumpsLeft: player.jumpsLeft,
+        isSliding: player.isSliding,
+        crystalsCollected: level.crystals.filter((c) => c.collected).length,
+        enemiesAlive: level.enemies.filter((e) => e.alive).length,
+        bossActive: level.boss.active,
+        bossHp: level.boss.hp,
+        bossDefeated: level.boss.defeated,
+        portalOpen: level.finalAltar.portalOpen
+      }),
+      start: () => resetGame(true),
+      switchWeapon,
+      level,
+      player
+    };
+
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>
